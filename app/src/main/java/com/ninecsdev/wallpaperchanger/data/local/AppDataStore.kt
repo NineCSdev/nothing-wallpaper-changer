@@ -1,8 +1,6 @@
 package com.ninecsdev.wallpaperchanger.data.local
 
 import android.content.Context
-import android.net.Uri
-import androidx.core.net.toUri
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -23,7 +21,6 @@ import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private val KEY_DEFAULT_WALLPAPER_URI = stringPreferencesKey("default_wallpaper_uri")
 private val KEY_REVERT_TO_DEFAULT = booleanPreferencesKey("revert_to_default_on_stop")
 private val KEY_SERVICE_RUNNING = booleanPreferencesKey("service_running")
 private val KEY_SERVICE_DESIRED = booleanPreferencesKey("service_desired")
@@ -61,11 +58,6 @@ class AppDataStore @Inject constructor(
 
     private suspend fun <T> set(key: Preferences.Key<T>, value: T) {
         dataStore.edit { prefs -> prefs[key] = value }
-    }
-
-    /** Removes the key when [value] is null, for settings whose absence is meaningful. */
-    private suspend fun <T> setOrClear(key: Preferences.Key<T>, value: T?) {
-        dataStore.edit { prefs -> prefs.setOrClear(key, value) }
     }
 
     /** An unknown stored name falls back to [default]. */
@@ -128,11 +120,6 @@ class AppDataStore @Inject constructor(
     fun skipOnDndFlow(): Flow<Boolean> =
         settingFlow(KEY_SKIP_ON_DND, false)
 
-    /** The default wallpaper as stored before it became a row; read only by the [StartupMaintenance] backfill. */
-    // TODO: remove with the backfill in v0.4.1, along with KEY_DEFAULT_WALLPAPER_URI
-    suspend fun getLegacyDefaultWallpaperUri(): Uri? =
-        mappedSettingFlow(KEY_DEFAULT_WALLPAPER_URI, null) { it.toUri() }.first()
-
     suspend fun shouldRevertToDefault(): Boolean =
         revertToDefaultFlow().first()
 
@@ -174,10 +161,6 @@ class AppDataStore @Inject constructor(
 
     suspend fun isSetupSeen(): Boolean =
         settingFlow(KEY_SETUP_SEEN, false).first()
-
-    // TODO: remove with the backfill in v0.4.1, along with KEY_DEFAULT_WALLPAPER_URI
-    suspend fun clearLegacyDefaultWallpaperUri() =
-        setOrClear(KEY_DEFAULT_WALLPAPER_URI, null)
 
     suspend fun setRevertToDefault(revert: Boolean) =
         set(KEY_REVERT_TO_DEFAULT, revert)
