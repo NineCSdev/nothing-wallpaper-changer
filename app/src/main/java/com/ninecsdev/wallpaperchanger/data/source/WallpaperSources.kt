@@ -152,23 +152,56 @@ class WallpaperSources @Inject constructor(
 
             val fromMediaStore = sourceType == SourceType.MEDIA_STORE
             val columns = if (fromMediaStore) MEDIA_FINGERPRINT_COLUMNS else DOCUMENT_FINGERPRINT_COLUMNS
-            val modifiedColumn = if (fromMediaStore) MediaStore.MediaColumns.DATE_MODIFIED else DocumentsContract.Document.COLUMN_LAST_MODIFIED
 
             try {
                 appContext.contentResolver.query(uri.toUri(), columns, null, null, null)?.use { cursor ->
-                    if (!cursor.moveToFirst()) return@use SourceFingerprint()
-                    SourceFingerprint(
-                        displayName = cursor.stringOrNull(OpenableColumns.DISPLAY_NAME),
-                        sizeBytes = cursor.longOrNull(OpenableColumns.SIZE),
-                        // MediaStore counts seconds, every other source milliseconds
-                        modifiedAt = cursor.longOrNull(modifiedColumn)?.let { if (fromMediaStore) it * MILLIS_PER_SECOND else it }
-                    )
+                    if (cursor.moveToFirst()) cursor.toFingerprint(fromMediaStore) else SourceFingerprint()
                 } ?: SourceFingerprint()
             } catch (e: Exception) {
                 Log.w(TAG, "Could not fingerprint $uri", e)
                 SourceFingerprint()
             }
         }
+
+    /** [fingerprint] for many MediaStore files at once. A file the provider does not list is left out. */
+    suspend fun fingerprintMediaStore(uris: Collection<String>): Map<String, SourceFingerprint> =
+        withContext(Dispatchers.IO) {
+            val idToUri = uris.mapNotNull { uri -> mediaIdOf(uri.toUri())?.let { it to uri } }.toMap()
+            val found = mutableMapOf<String, SourceFingerprint>()
+            try {
+                forEachListedMedia(idToUri, MEDIA_FINGERPRINT_COLUMNS) { uri, cursor -> found[uri] = cursor.toFingerprint(fromMediaStore = true) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not fingerprint ${idToUri.size - found.size} of ${idToUri.size} MediaStore files", e)
+            }
+            found
+        }
+
+    private fun Cursor.toFingerprint(fromMediaStore: Boolean): SourceFingerprint {
+        val modifiedColumn = if (fromMediaStore) MediaStore.MediaColumns.DATE_MODIFIED else DocumentsContract.Document.COLUMN_LAST_MODIFIED
+        return SourceFingerprint(
+            displayName = stringOrNull(OpenableColumns.DISPLAY_NAME),
+            sizeBytes = longOrNull(OpenableColumns.SIZE),
+            // MediaStore counts seconds, every other source milliseconds
+            modifiedAt = longOrNull(modifiedColumn)?.let { if (fromMediaStore) it * MILLIS_PER_SECOND else it }
+        )
+    }
+
+    private fun mediaIdOf(uri: Uri): Long? = uri.lastPathSegment?.toLongOrNull()
+
+    /** Runs [onRow] on the row of each file MediaStore still lists, with [columns] readable by name. */
+    private fun forEachListedMedia(idToUri: Map<Long, String>, columns: Array<String>, onRow: (uri: String, row: Cursor) -> Unit) {
+        idToUri.keys.chunked(MEDIA_QUERY_CHUNK_SIZE).forEach { chunk ->
+            appContext.contentResolver.query(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(MediaStore.Images.Media._ID) + columns,
+                "${MediaStore.Images.Media._ID} IN (${chunk.joinToString(",")})",
+                null,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) idToUri[cursor.getLong(0)]?.let { onRow(it, cursor) }
+            }
+        }
+    }
 
     private fun fingerprintLocalFile(uri: String): SourceFingerprint {
         val path = uri.toUri().path ?: return SourceFingerprint()
@@ -308,30 +341,18 @@ class WallpaperSources @Inject constructor(
     suspend fun queryExistingMediaStoreUris(uris: List<String>): Set<String> =
         withContext(Dispatchers.IO) {
             val (checkable, unreadable) = uris
-                .map { it to it.toUri().lastPathSegment?.toLongOrNull() }
+                .map { it to mediaIdOf(it.toUri()) }
                 .partition { it.second != null }
 
             val existing = unreadable.map { it.first }.toMutableSet()
             val idToUri = checkable.associate { (uri, id) -> id!! to uri }
-
-            idToUri.keys.chunked(MEDIA_QUERY_CHUNK_SIZE).forEach { chunk ->
-                val selection = "${MediaStore.Images.Media._ID} IN (${chunk.joinToString(",")})"
-                appContext.contentResolver.query(
-                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                    arrayOf(MediaStore.Images.Media._ID),
-                    selection,
-                    null,
-                    null
-                )?.use { cursor ->
-                    while (cursor.moveToNext()) idToUri[cursor.getLong(0)]?.let { existing.add(it) }
-                }
-            }
+            forEachListedMedia(idToUri, emptyArray()) { uri, _ -> existing.add(uri) }
             existing
         }
 
     /** (pickerUri, stable MediaStore uri) of the same image, or null if it cannot be referenced. The media id is the picker Uri's last path segment. */
     private fun tryConvertToMediaStore(pickerUri: Uri): Pair<Uri, Uri>? {
-        val mediaId = pickerUri.lastPathSegment?.toLongOrNull() ?: return null
+        val mediaId = mediaIdOf(pickerUri) ?: return null
 
         val mediaUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
         Log.d(TAG, "pickerUri: $pickerUri, mediaUri: $mediaUri")

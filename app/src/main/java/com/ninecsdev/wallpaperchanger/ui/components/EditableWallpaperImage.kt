@@ -23,6 +23,10 @@ import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import com.ninecsdev.wallpaperchanger.logic.render.computeCanvasEditTransform
 import kotlin.math.roundToInt
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnail
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.original
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.stampedCacheKey
 
 /**
  * Draws a wallpaper as it will appear on the device. The Coil request is sized from [decodeFraction] x screen,
@@ -43,20 +47,25 @@ internal fun EditableWallpaperImage(
 
     val context = LocalContext.current
     val (screenW, screenH) = remember { Bitmaps.getWallpaperCanvasSize(context) }
-    val model = remember(wallpaper.uriString, wallpaper.isAvailable, edit.zoom, decodeFraction, memoryCacheKey, placeholderMemoryCacheKey, fromGridThumbnail) {
+    val stamp = LocalSourceStamps.current[wallpaper.uriString]
+    val model = remember(wallpaper.uriString, wallpaper.isAvailable, edit.zoom, decodeFraction, memoryCacheKey, placeholderMemoryCacheKey, fromGridThumbnail, stamp) {
         val frameScale = decodeFraction * edit.zoom
         val targetW = (screenW * frameScale).roundToInt().coerceIn(1, screenW)
         val targetH = (screenH * frameScale).roundToInt().coerceIn(1, screenH)
         ImageRequest.Builder(context)
-            .data(
-                if (fromGridThumbnail) GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable)
-                else wallpaper.uriString
-            )
+            .apply {
+                if (fromGridThumbnail) {
+                    data(GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable))
+                    sourceStamp(stamp)
+                } else {
+                    original(wallpaper, stamp)
+                }
+            }
             .size(targetW, targetH)
             .scale(if (decodeFraction >= 1f || frameScale > 1f) Scale.FILL else Scale.FIT)
             .apply {
                 memoryCacheKey?.let { memoryCacheKey(it) }
-                placeholderMemoryCacheKey?.let { placeholderMemoryCacheKey(it) }
+                placeholderMemoryCacheKey?.let { placeholderMemoryCacheKey(stampedCacheKey(it, stamp)) }
             }
             .build()
     }

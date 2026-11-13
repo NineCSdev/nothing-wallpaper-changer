@@ -41,6 +41,7 @@ import com.ninecsdev.wallpaperchanger.logic.render.computeEditTransform
 import com.ninecsdev.wallpaperchanger.logic.render.computeLayerTransform
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberOriginalRequest
 import com.ninecsdev.wallpaperchanger.ui.designsystem.ConfirmationOverlay
 import com.ninecsdev.wallpaperchanger.ui.designsystem.ProcessingOverlay
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
@@ -187,7 +188,7 @@ private fun HandleExit(
 
 @Composable
 private fun WallpaperCanvas(
-    wallpaperUri: String,
+    wallpaper: WallpaperImage,
     zoom: Float,
     offsetX: Float,
     offsetY: Float,
@@ -214,7 +215,7 @@ private fun WallpaperCanvas(
     }
 
     AsyncImage(
-        model = wallpaperUri,
+        model = rememberOriginalRequest(wallpaper),
         contentDescription = stringResource(R.string.cd_wallpaper_being_edited),
         contentScale = ContentScale.Fit,
         onSuccess = { state ->
@@ -352,7 +353,7 @@ private fun WallpaperEditContent(
 
     Box(modifier = Modifier.fillMaxSize().background(NothingBlack).clipToBounds()) {
         WallpaperCanvas(
-            wallpaperUri = wallpaper.uriString,
+            wallpaper = wallpaper,
             zoom = zoom,
             offsetX = offsetX,
             offsetY = offsetY,

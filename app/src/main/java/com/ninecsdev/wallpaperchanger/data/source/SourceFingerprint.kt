@@ -13,6 +13,10 @@ data class SourceFingerprint(
     val isEmpty: Boolean
         get() = displayName == null && sizeBytes == null && modifiedAt == null
 
+    /** Size and modification time as one token, which moves when the file is rewritten in place. Null when the source reported neither. */
+    val stamp: String?
+        get() = if (sizeBytes == null && modifiedAt == null) null else "${sizeBytes ?: "x"}-${modifiedAt ?: "x"}"
+
     /** The same file: every field both sides carry agrees, modification time included, and at least one is carried. */
     // TODO tests: see vault note tests/Backup Archive Tests.md (the cells of this rule)
     fun isUnchangedFrom(other: SourceFingerprint): Boolean = agrees(other, compareModifiedAt = true)

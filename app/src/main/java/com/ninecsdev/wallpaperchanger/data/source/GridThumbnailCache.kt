@@ -25,7 +25,8 @@ import kotlin.math.roundToInt
 @Singleton
 class GridThumbnailCache @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
-    private val wallpaperSources: WallpaperSources
+    private val wallpaperSources: WallpaperSources,
+    private val sourceChanges: SourceChanges
 ) {
     private companion object {
         const val TAG = "GridThumbnailCache"
@@ -52,18 +53,23 @@ class GridThumbnailCache @Inject constructor(
             val held = heldForUri.maxByOrNull { it.lastModified() }
             if (!isAvailable) return@withContext held
 
-            val stamp = stampOf(wallpaperSources.fingerprint(uri, sourceType))
+            val stamp = wallpaperSources.fingerprint(uri, sourceType).stamp
             if (stamp != null) {
                 heldForUri
                     .firstOrNull { it.name.endsWith("_$stamp") && covers(it, box) }
-                    ?.let { return@withContext it }
+                    ?.let {
+                        sourceChanges.record(uri, sourceType, stamp)
+                        return@withContext it
+                    }
             }
 
             // No stamp is also how an unreachable source answers
-            if (stamp == null && held != null) return@withContext held
-            create(uri, box, folder) { width, height, isFullSize ->
+            val created = if (stamp == null && held != null) null else create(uri, box, folder) { width, height, isFullSize ->
                 "${uriKey}_${width}x$height${if (isFullSize) FULL_SIZE_MARK else ""}_${stamp ?: "unknown"}"
-            } ?: held
+            }
+            // Falling back to the held thumbnail shows a picture older than the stamp just read
+            sourceChanges.record(uri, sourceType, stamp.takeIf { created != null })
+            created ?: held
         }
 
     suspend fun delete(fileIds: Collection<Long>) {
@@ -149,11 +155,6 @@ class GridThumbnailCache @Inject constructor(
         val shortSide = minOf(width, height)
         // A pixel of slack for the rounding the thumbnail was made with
         return shortSide * box.scaleFor(width, height) <= shortSide + 1
-    }
-
-    private fun stampOf(fingerprint: SourceFingerprint): String? {
-        if (fingerprint.sizeBytes == null && fingerprint.modifiedAt == null) return null
-        return "${fingerprint.sizeBytes ?: "x"}-${fingerprint.modifiedAt ?: "x"}"
     }
 }
 

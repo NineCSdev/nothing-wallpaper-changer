@@ -6,9 +6,11 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.imageDecoderEnabled
 import com.ninecsdev.wallpaperchanger.data.source.GridThumbnailCache
+import com.ninecsdev.wallpaperchanger.data.source.SourceChanges
 import com.ninecsdev.wallpaperchanger.service.TilePublisher
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.CollectionGridWarmer
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnailFetcher
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStampInterceptor
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -18,6 +20,7 @@ class WallpaperApp : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var tilePublisher: TilePublisher
     @Inject lateinit var gridThumbnailCache: GridThumbnailCache
     @Inject lateinit var collectionGridWarmer: CollectionGridWarmer
+    @Inject lateinit var sourceChanges: SourceChanges
 
     override fun onCreate() {
         super.onCreate()
@@ -33,6 +36,7 @@ class WallpaperApp : Application(), SingletonImageLoader.Factory {
             .imageDecoderEnabled(false)
             .components {
                 add(collectionGridWarmer.interceptor)
+                add(sourceStampInterceptor(sourceChanges))
                 add(GridThumbnailFetcher.Factory(gridThumbnailCache))
             }
             .build()

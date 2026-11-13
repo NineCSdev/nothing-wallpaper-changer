@@ -18,11 +18,12 @@ import coil3.compose.AsyncImage
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberOriginalRequest
 
 /** [content] replaces the plain image for callers that draw the thumbnail themselves. */
 @Composable
 internal fun NothingThumbnail(
-    uri: String?,
+    wallpaper: WallpaperImage?,
     modifier: Modifier = Modifier,
     contentScale: ContentScale = ContentScale.Crop,
     cornerRadius: Int = 4,
@@ -37,9 +38,9 @@ internal fun NothingThumbnail(
     ) {
         if (content != null) {
             content()
-        } else if (uri != null) {
+        } else if (wallpaper != null) {
             AsyncImage(
-                model = uri,
+                model = rememberOriginalRequest(wallpaper),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = contentScale
@@ -64,12 +65,12 @@ internal fun WallpaperThumbnail(
     decodeFraction: Float = 1f
 ) {
     if (wallpaper?.editParams == null) {
-        NothingThumbnail(uri = wallpaper?.uriString, modifier = modifier)
+        NothingThumbnail(wallpaper = wallpaper, modifier = modifier)
         return
     }
 
     // Drawn as the frame's content, so the edited render is clipped to its corners and keeps its border
-    NothingThumbnail(uri = null, modifier = modifier) {
+    NothingThumbnail(wallpaper = null, modifier = modifier) {
         EditableWallpaperImage(
             wallpaper = wallpaper,
             contentDescription = null,

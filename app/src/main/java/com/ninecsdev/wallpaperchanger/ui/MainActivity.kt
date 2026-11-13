@@ -12,8 +12,12 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.rememberNavController
+import com.ninecsdev.wallpaperchanger.data.source.SourceChanges
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
 import com.ninecsdev.wallpaperchanger.model.LifecycleVerdict
 import com.ninecsdev.wallpaperchanger.model.ServiceIntent
@@ -23,6 +27,7 @@ import com.ninecsdev.wallpaperchanger.ui.components.PICTURES_URI
 import com.ninecsdev.wallpaperchanger.ui.main.MainViewModel
 import com.ninecsdev.wallpaperchanger.ui.navigation.AppNavigation
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -30,6 +35,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var serviceLifecycle: ServiceLifecycle
+    @Inject lateinit var sourceChanges: SourceChanges
 
     // ViewModels are kept here so the activity-result launchers can call
     // ViewModel methods when the system returns a result.
@@ -77,26 +83,35 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         setContent {
+            val sourceStamps by sourceChanges.stamps.collectAsStateWithLifecycle()
             WallpaperChangerTheme {
-                AppNavigation(
-                    navController = rememberNavController(),
-                    modifier = Modifier.fillMaxSize(),
-                    onStartClick = { checkPermissionsAndStart() },
-                    onStopService = { stopWallpaperService() },
-                    onLaunchFolderPicker = { folderLauncher.launch(PICTURES_URI) },
-                    onLaunchPhotosPicker = {
-                        photosLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    },
-                    onLaunchDefaultWallpaperPicker = {
-                        defaultWallpaperLauncher.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                )
+                CompositionLocalProvider(LocalSourceStamps provides sourceStamps) {
+                    AppNavigation(
+                        navController = rememberNavController(),
+                        modifier = Modifier.fillMaxSize(),
+                        onStartClick = { checkPermissionsAndStart() },
+                        onStopService = { stopWallpaperService() },
+                        onLaunchFolderPicker = { folderLauncher.launch(PICTURES_URI) },
+                        onLaunchPhotosPicker = {
+                            photosLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        },
+                        onLaunchDefaultWallpaperPicker = {
+                            defaultWallpaperLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                    )
+                }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Coming back is when another app may have rewritten a file this process still holds decodes of
+        sourceChanges.reprobe()
     }
 
     private fun checkPermissionsAndStart() {

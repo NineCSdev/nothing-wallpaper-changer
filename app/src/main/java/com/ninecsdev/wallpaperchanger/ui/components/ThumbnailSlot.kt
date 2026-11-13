@@ -21,6 +21,8 @@ import com.ninecsdev.wallpaperchanger.ui.theme.NothingGray
 import com.ninecsdev.wallpaperchanger.ui.theme.SmallCornerRadius
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnail
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
 
 /** Its memory-cache key is its own, not the grid tile's. */
 @Composable
@@ -40,6 +42,7 @@ fun ThumbnailSlot(
                 model = ImageRequest.Builder(LocalContext.current)
                     .data(GridThumbnail(file.fileId, file.uriString, file.sourceType, file.isAvailable))
                     .memoryCacheKey("collection-slot-${file.uriString}")
+                    .sourceStamp(LocalSourceStamps.current[file.uriString])
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,

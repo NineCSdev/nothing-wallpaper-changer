@@ -50,6 +50,9 @@ import com.ninecsdev.wallpaperchanger.ui.collectionimages.previewFlightModifier
 import com.ninecsdev.wallpaperchanger.ui.components.EditableWallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.original
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.stampedCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperEditThumbCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperThumbCacheKey
 import kotlin.math.abs
@@ -358,17 +361,18 @@ private fun UneditedPreviewImage(
     }
     var imageAspect by remember(wallpaper.uriString) { mutableStateOf(knownAspectRatios[wallpaper.id]) }
     val aspect = imageAspect
+    val stamp = LocalSourceStamps.current[wallpaper.uriString]
 
     // The flight renders only this content, so the grid thumbnail's cached bitmap
     // stands in until the full-res decode lands (without it the flight starts blank)
     AsyncImage(
         model = ImageRequest.Builder(context)
-            .data(wallpaper.uriString)
+            .original(wallpaper, stamp)
             .size(decodeWidth, decodeHeight)
             // Covering the canvas is the resolution a cropped wallpaper is applied at,
             // so zooming in never looks softer than the real wallpaper
             .scale(Scale.FILL)
-            .placeholderMemoryCacheKey(wallpaperThumbCacheKey(wallpaper.uriString))
+            .placeholderMemoryCacheKey(stampedCacheKey(wallpaperThumbCacheKey(wallpaper.uriString), stamp))
             .build(),
         contentDescription = stringResource(R.string.cd_wallpaper_preview),
         contentScale = when {

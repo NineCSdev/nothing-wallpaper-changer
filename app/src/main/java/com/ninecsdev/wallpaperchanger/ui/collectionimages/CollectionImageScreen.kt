@@ -113,6 +113,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_COLUMNS
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperEditThumbCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperThumbCacheKey
 
@@ -599,6 +601,7 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable))
                             .memoryCacheKey(wallpaperThumbCacheKey(wallpaper.uriString))
+                            .sourceStamp(LocalSourceStamps.current[wallpaper.uriString])
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
