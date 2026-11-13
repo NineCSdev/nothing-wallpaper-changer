@@ -115,6 +115,8 @@ import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_COLUMNS
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.stampedCacheKey
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperOriginalCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperEditThumbCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperThumbCacheKey
 
@@ -595,13 +597,18 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                     .clip(RoundedCornerShape(if (isSelectionMode && isSelected) 8.dp else 0.dp))
                     .then(if (sharesPreviewBounds) Modifier else Modifier.background(NothingGray))
                 // Both branches render a centered crop at any bounds, so the shared-element
-                // bounds animation (square cell to overlay rect) is itself the crop-rect morph
+                // bounds animation (square cell to overlay rect) is itself the crop-rect morph.
+                // A close draws only this end, so the page's own pixels stand in until the
+                // thumbnail lands: after an edit there is none yet and the flight would be empty
+                val originalKey = wallpaperOriginalCacheKey(wallpaper.uriString)
                 if (wallpaper.editParams == null) {
+                    val stamp = LocalSourceStamps.current[wallpaper.uriString]
                     AsyncImage(
                         model = ImageRequest.Builder(LocalContext.current)
                             .data(GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable))
                             .memoryCacheKey(wallpaperThumbCacheKey(wallpaper.uriString))
-                            .sourceStamp(LocalSourceStamps.current[wallpaper.uriString])
+                            .placeholderMemoryCacheKey(stampedCacheKey(originalKey, stamp))
+                            .sourceStamp(stamp)
                             .build(),
                         contentDescription = null,
                         contentScale = ContentScale.Crop,
@@ -617,6 +624,7 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                         contentDescription = null,
                         decodeFraction = 1f / GRID_COLUMNS,
                         memoryCacheKey = wallpaperEditThumbCacheKey(wallpaper.uriString),
+                        placeholderMemoryCacheKey = originalKey,
                         fromGridThumbnail = true,
                         modifier = imageModifier
                     )

@@ -29,9 +29,13 @@ internal fun ImageRequest.Builder.sourceStamp(stamp: String?) = memoryCacheKeyEx
 internal fun stampedCacheKey(key: String, stamp: String?) =
     MemoryCache.Key(key, if (stamp == null) emptyMap() else mapOf(STAMP_EXTRA to stamp))
 
+/** The key every [original] request caches under, so a grid tile can borrow those pixels as its placeholder. */
+internal fun wallpaperOriginalCacheKey(uri: String) = "wallpaper-original-$uri"
+
 /** Loads the wallpaper's own file, not its grid thumbnail. */
 internal fun ImageRequest.Builder.original(wallpaper: WallpaperImage, stamp: String?) = apply {
     data(wallpaper.uriString)
+    memoryCacheKey(wallpaperOriginalCacheKey(wallpaper.uriString))
     extras[SOURCE_TYPE] = wallpaper.sourceType
     sourceStamp(stamp)
 }
