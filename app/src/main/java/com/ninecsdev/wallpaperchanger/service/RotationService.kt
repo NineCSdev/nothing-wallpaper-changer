@@ -18,6 +18,7 @@ import com.ninecsdev.wallpaperchanger.logic.rotation.RotationCoordinator
 import com.ninecsdev.wallpaperchanger.logic.rotation.Magazine
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationOutcome
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationScheduler
+import com.ninecsdev.wallpaperchanger.logic.rotation.RotationSlotResolver
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereProtocol
 import com.ninecsdev.wallpaperchanger.model.LifecycleVerdict
 import com.ninecsdev.wallpaperchanger.model.ServiceIntent
@@ -52,6 +53,7 @@ class RotationService : Service() {
     @Inject lateinit var appDataStore: AppDataStore
     @Inject lateinit var rotationCoordinator: RotationCoordinator
     @Inject lateinit var rotationScheduler: RotationScheduler
+    @Inject lateinit var rotationSlotResolver: RotationSlotResolver
 
     private var screenStateReceiver: BroadcastReceiver? = null
     private var atmosphereDisplayedReceiver: BroadcastReceiver? = null
@@ -158,8 +160,11 @@ class RotationService : Service() {
         notificationJob = serviceScope.launch {
             combine(
                 serviceLifecycle.lifecycleIntent,
-                repository.lockCollectionFlow()
-            ) { state, collection -> notificationContentFor(state, collection) }
+                rotationSlotResolver.slots,
+                repository.getAllCollections()
+            ) { state, slots, collections ->
+                notificationContentFor(state, slots.mapNotNull { slot -> collections.find { it.id == slot.collectionId } })
+            }
                 .map { notificationHelper.textFor(it) }
                 .distinctUntilChanged()
                 .collect { text -> text?.let(notificationHelper::post) }

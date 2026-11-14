@@ -19,25 +19,29 @@ import javax.inject.Singleton
 /**
  * What the foreground notification should say. Deliberately not [ServiceState]: the notification
  * speaks for the service that posts it, so it has no case for "no live service" states.
- * [Cycling] carries the raw name and Favourites flag, not a resolved string.
+ * [Cycling] carries raw names and Favourites flags, not resolved strings; [Cycling.home] is set only
+ * while the home screen rotates a collection of its own.
  */
 sealed interface NotificationContent {
     data object Initializing : NotificationContent
-    data class Cycling(val collectionName: String?, val isFavorites: Boolean) : NotificationContent
+    data class Cycling(val collection: CollectionLabel?, val home: CollectionLabel? = null) : NotificationContent
     data object PausedPowerSave : NotificationContent
     data object PausedDnd : NotificationContent
     data object Hidden : NotificationContent
 }
 
+data class CollectionLabel(val name: String, val isFavorites: Boolean)
+
+/** [rotating] is the collection of each rotation in effect, the lock screen's first when there are two. */
 // TODO tests: see vault note tests/Notification Rendering Tests.md
 fun notificationContentFor(
     state: ServiceState,
-    activeCollection: WallpaperCollection?
+    rotating: List<WallpaperCollection>
 ): NotificationContent = when (state) {
     is ServiceState.Loading -> NotificationContent.Initializing
     is ServiceState.Running -> NotificationContent.Cycling(
-        collectionName = activeCollection?.name,
-        isFavorites = activeCollection?.isFavorites == true
+        collection = rotating.getOrNull(0)?.let { CollectionLabel(it.name, it.isFavorites) },
+        home = rotating.getOrNull(1)?.let { CollectionLabel(it.name, it.isFavorites) }
     )
     is ServiceState.Paused -> NotificationContent.PausedPowerSave
     is ServiceState.PausedDnd -> NotificationContent.PausedDnd
@@ -82,17 +86,20 @@ class NotificationHelper @Inject constructor(
     fun textFor(content: NotificationContent): String? = when (content) {
         is NotificationContent.Initializing -> context.getString(R.string.notification_initializing)
         is NotificationContent.Cycling -> {
-            // Blank is unreachable in practice (startup aborts without an active collection); the fallback keeps the mapping total.
-            val name = content.collectionName
-                ?.let { resolveCollectionDisplayName(context, it, content.isFavorites) }
-                ?.takeIf { it.isNotBlank() }
-                ?: context.getString(R.string.notification_active_collection_fallback)
-            context.getString(R.string.notification_cycling, name)
+            val name = displayNameOf(content.collection)
+            if (content.home == null) context.getString(R.string.notification_cycling, name)
+            else context.getString(R.string.notification_cycling_per_screen, name, displayNameOf(content.home))
         }
         is NotificationContent.PausedPowerSave -> context.getString(R.string.notification_paused_power_save)
         is NotificationContent.PausedDnd -> context.getString(R.string.notification_paused_dnd)
         is NotificationContent.Hidden -> null
     }
+
+    // Blank is unreachable in practice (startup aborts without an assigned collection); the fallback keeps the mapping total.
+    private fun displayNameOf(label: CollectionLabel?): String =
+        label?.let { resolveCollectionDisplayName(context, it.name, it.isFavorites) }
+            ?.takeIf { it.isNotBlank() }
+            ?: context.getString(R.string.notification_active_collection_fallback)
 
     fun build(text: String): Notification =
         NotificationCompat.Builder(context, CHANNEL_ID)

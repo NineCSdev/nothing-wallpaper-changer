@@ -146,8 +146,6 @@ class WallpaperRepository @Inject constructor(
 
     fun collectionFlow(collectionId: Long): Flow<WallpaperCollection?> = dao.observeCollectionById(collectionId)
 
-    fun lockCollectionFlow(): Flow<WallpaperCollection?> = dao.observeLockCollection()
-
     /** The lock and the home collection's ids, both null when nothing is assigned. */
     fun assignedCollectionIdsFlow(): Flow<Pair<Long?, Long?>> =
         dao.observeAssignedCollections()
@@ -654,6 +652,8 @@ class WallpaperRepository @Inject constructor(
         dao.getCollectionById(collectionId)
 
     suspend fun getLockCollection(): WallpaperCollection? = dao.getLockCollection()
+
+    suspend fun getHomeCollection(): WallpaperCollection? = dao.getHomeCollection()
 
     /**
      * Makes [collectionId] the collection of [screens]. A no-op if it already holds them; syncs folder collections.

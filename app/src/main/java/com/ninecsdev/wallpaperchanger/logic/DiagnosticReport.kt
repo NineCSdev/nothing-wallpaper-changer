@@ -13,6 +13,7 @@ import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.source.WallpaperSources
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
+import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -65,13 +66,8 @@ class DiagnosticReport @Inject constructor(
         val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
         val power = appContext.getSystemService(PowerManager::class.java)
         val activity = appContext.getSystemService(ActivityManager::class.java)
-        val active = repository.getLockCollection()
-        val images = active?.let { repository.getImagesForCollection(it.id).first() }.orEmpty()
-
-        val collection = if (active == null) "none" else {
-            val bySource = images.groupingBy { it.sourceType }.eachCount().entries.joinToString { "${it.key} ${it.value}" }
-            "${active.type}, ${images.size} images, ${images.count { !it.isAvailable }} unavailable ($bySource)"
-        }
+        val lock = repository.getLockCollection()
+        val home = repository.getHomeCollection()
         val mediaAccess = when {
             wallpaperSources.hasPartialMediaAccess() -> "partial"
             wallpaperSources.hasMediaAccess() -> "full"
@@ -94,9 +90,22 @@ class DiagnosticReport @Inject constructor(
             appendLine("Background restricted: ${activity.isBackgroundRestricted}")
             appendLine("Notifications enabled: ${NotificationManagerCompat.from(appContext).areNotificationsEnabled()}")
             appendLine("Media access: $mediaAccess")
-            appendLine("Active collection: $collection")
+            // Named per screen whenever they differ, in effect or not; mode and destination above say which
+            if (lock?.id == home?.id) {
+                appendLine("Active collection: ${describe(lock)}")
+            } else {
+                appendLine("Lock collection: ${describe(lock)}")
+                appendLine("Home collection: ${describe(home)}")
+            }
             appendLine()
         }
+    }
+
+    private suspend fun describe(collection: WallpaperCollection?): String {
+        if (collection == null) return "none"
+        val images = repository.getImagesForCollection(collection.id).first()
+        val bySource = images.groupingBy { it.sourceType }.eachCount().entries.joinToString { "${it.key} ${it.value}" }
+        return "${collection.type}, ${images.size} images, ${images.count { !it.isAvailable }} unavailable ($bySource)"
     }
 
     // An app may read its own log lines without any permission; the crash buffer holds uncaught exceptions

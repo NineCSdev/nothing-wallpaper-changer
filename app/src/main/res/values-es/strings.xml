@@ -8,6 +8,7 @@
     <string name="notification_channel_name">ESTADO DEL SERVICIO</string>
     <string name="notification_initializing">Inicializando…</string>
     <string name="notification_cycling">Rotando: %1$s</string>
+    <string name="notification_cycling_per_screen">Bloqueo: %1$s · Inicio: %2$s</string>
     <string name="notification_active_collection_fallback">Activo</string>
     <string name="notification_paused_power_save">Pausado (Ahorro de batería)</string>
     <string name="notification_paused_dnd">Pausado (No molestar)</string>
