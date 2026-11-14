@@ -133,7 +133,8 @@ class WallpaperRepository @Inject constructor(
         distinctUntilChangedBy(::magazineRebuildKey)
             .flatMapLatest { collection ->
                 if (collection == null) flowOf(null)
-                else dao.observeAvailableImagesForCollection(collection.id).map { collection to it }
+                // The query re-runs on any write to the image tables, another collection's included
+                else dao.observeAvailableImagesForCollection(collection.id).distinctUntilChanged().map { collection to it }
             }
 
     /**
