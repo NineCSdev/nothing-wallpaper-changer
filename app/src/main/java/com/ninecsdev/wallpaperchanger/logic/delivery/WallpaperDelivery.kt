@@ -9,8 +9,12 @@ import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereDelivery
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
+import com.ninecsdev.wallpaperchanger.model.RotationSlot
+import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
+import com.ninecsdev.wallpaperchanger.model.enums.screens
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -61,62 +65,64 @@ class WallpaperDelivery @Inject constructor(
         )
     }
 
-    /** [useCollectionOverride] lets the active collection's default win over the global (service stop/pause). */
-    // TODO tests: see vault note tests/Atmosphere Delivery Tests.md
-    suspend fun applyDefaultWallpaper(useCollectionOverride: Boolean = false): Boolean = withContext(Dispatchers.IO) {
-        val defaultWallpaper = (if (useCollectionOverride) repository.getCollectionDefaultOrGlobal() else repository.getDefaultWallpaper()) ?: return@withContext false
-        if (!defaultWallpaper.isAvailable) return@withContext false
+    /** The global default wallpaper, on the screens the destination setting names. */
+    suspend fun applyDefaultWallpaper(): Boolean {
+        val defaultWallpaper = repository.getDefaultWallpaper() ?: return false
+        return applyWallpaper(defaultWallpaper, appDataStore.getWallpaperDestination())
+    }
 
-        val cropRule = repository.cropRuleFor(defaultWallpaper)
+    /** Puts an image from outside the rotation on [address]; in effective atmosphere the engine takes it, whatever the address. */
+    // TODO tests: see vault note tests/Atmosphere Delivery Tests.md
+    suspend fun applyWallpaper(wallpaper: WallpaperImage, address: WallpaperDestination): Boolean = withContext(Dispatchers.IO) {
+        if (!wallpaper.isAvailable) return@withContext false
+
+        val cropRule = repository.cropRuleFor(wallpaper)
 
         if (wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE) {
             // Goes through the engine: setBitmap would evict it and end the mode
-            val render = renderer.renderForAtmosphere(defaultWallpaper, cropRule) ?: return@withContext false
+            val render = renderer.renderForAtmosphere(wallpaper, cropRule) ?: return@withContext false
 
             return@withContext try {
-                atmosphereDelivery.deliverRender(render, defaultWallpaper.id).also { delivered ->
-                    if (delivered) Log.i(TAG, "Applied default wallpaper through atmosphere source.")
+                atmosphereDelivery.deliverRender(render, wallpaper.id).also { delivered ->
+                    if (delivered) Log.i(TAG, "Applied wallpaper ${wallpaper.id} through atmosphere source.")
                 }
             } finally {
                 render.bitmap.recycle()
             }
         }
 
-        warnIfDesiringAtmosphere("applyDefaultWallpaper")
-        val destination = appDataStore.getWallpaperDestination()
+        warnIfDesiringAtmosphere("applyWallpaper")
 
-        val rendered = renderer.renderForStatic(defaultWallpaper, cropRule) ?: return@withContext false
+        val rendered = renderer.renderForStatic(wallpaper, cropRule) ?: return@withContext false
 
         return@withContext try {
             WallpaperManager.getInstance(appContext).setBitmap(
                 rendered,
                 null,
                 true,
-                destination.toFlags()
+                address.toFlags()
             )
 
-            wallpaperRecordStore.setAppliedWallpaperId(defaultWallpaper.id)
+            wallpaperRecordStore.setAppliedWallpaperId(address.screens, wallpaper.id)
 
-            Log.i(TAG, "Successfully applied default wallpaper to $destination.")
+            Log.i(TAG, "Successfully applied wallpaper ${wallpaper.id} to $address.")
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to apply default wallpaper to $destination", e)
+            Log.e(TAG, "Failed to apply wallpaper ${wallpaper.id} to $address", e)
             false
         } finally {
             rendered.recycle()
         }
     }
 
-    /** [rotatingCollectionId] is the collection the buffered image was drawn from, when this apply is a rotation. */
+    /** Applies the image prepared for [slot] to the screens it writes. */
     // TODO tests: see vault note tests/Atmosphere Delivery Tests.md
-    suspend fun applyBufferWallpaper(
-        rotatingCollectionId: Long? = null
-    ): DeliveryOutcome = withContext(Dispatchers.IO) {
+    suspend fun applyBufferWallpaper(slot: RotationSlot): DeliveryOutcome = withContext(Dispatchers.IO) {
         if (wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE) {
             // Keyed on ids rather than on timing: an unknown buffer id (null, written while a refill
             // is in flight) never matches, so this can never decide to sit out forever.
             val record = wallpaperRecordStore.snapshot()
-            val bufferedId = record.bufferedWallpaperId
+            val bufferedId = record.of(WallpaperScreen.LOCK).bufferedWallpaperId
             if (bufferedId != null && bufferedId == record.liveAtmosphereWallpaperId) {
                 Log.i(TAG, "Buffered image $bufferedId is already live; not delivering or advancing.")
                 return@withContext DeliveryOutcome.ALREADY_LIVE
@@ -124,7 +130,7 @@ class WallpaperDelivery @Inject constructor(
 
             // A copy plus a reload broadcast, never setStream (that would replace the live wallpaper).
             // Shown later or held, hence DEFERRED
-            val delivered = atmosphereDelivery.deliverPrepared(rotatingCollectionId)
+            val delivered = atmosphereDelivery.deliverPrepared(slot.collectionId)
             return@withContext if (delivered) {
                 DeliveryOutcome.DEFERRED
             } else {
@@ -133,10 +139,10 @@ class WallpaperDelivery @Inject constructor(
         }
 
         warnIfDesiringAtmosphere("applyBufferWallpaper")
-        val destination = appDataStore.getWallpaperDestination()
+        val destination = slot.address
         try {
-            val bufferedId = wallpaperRecordStore.snapshot().bufferedWallpaperId
-            val prepared = wallpaperBuffer.openPrepared() ?: return@withContext DeliveryOutcome.FAILED
+            val bufferedId = wallpaperRecordStore.snapshot().of(slot.screen).bufferedWallpaperId
+            val prepared = wallpaperBuffer.openPrepared(slot.screen) ?: return@withContext DeliveryOutcome.FAILED
 
             // The platform write and our record of it are one step
             withContext(NonCancellable) {
@@ -149,7 +155,7 @@ class WallpaperDelivery @Inject constructor(
                     )
                 }
 
-                wallpaperRecordStore.setAppliedWallpaperId(bufferedId)
+                wallpaperRecordStore.setAppliedWallpaperId(destination.screens, bufferedId)
             }
 
             Log.i(TAG, "Wallpaper applied successfully from the prepared image to $destination.")

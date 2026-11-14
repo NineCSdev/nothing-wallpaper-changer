@@ -45,6 +45,13 @@ abstract class WallpaperDao {
     @Query("SELECT * FROM collections WHERE id = :collectionId LIMIT 1")
     abstract suspend fun getCollectionById(collectionId: Long): WallpaperCollection?
 
+    @Query("SELECT * FROM collections WHERE id = :collectionId LIMIT 1")
+    abstract fun observeCollectionById(collectionId: Long): Flow<WallpaperCollection?>
+
+    /** One query for both assignments, so a change to the pair is never seen half-applied. */
+    @Query("SELECT * FROM collections WHERE isLockCollection = 1 OR isHomeCollection = 1")
+    abstract fun observeAssignedCollections(): Flow<List<WallpaperCollection>>
+
     @Query("SELECT * FROM collections WHERE isLockCollection = 1 LIMIT 1")
     abstract suspend fun getLockCollection(): WallpaperCollection?
 

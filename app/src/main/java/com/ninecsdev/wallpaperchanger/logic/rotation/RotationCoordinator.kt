@@ -7,6 +7,7 @@ import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereDelivery
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.delivery.DeliveryOutcome
 import com.ninecsdev.wallpaperchanger.logic.delivery.WallpaperDelivery
+import com.ninecsdev.wallpaperchanger.model.RotationSlot
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.policyOr
@@ -40,6 +41,7 @@ enum class RotationOutcome {
 class RotationCoordinator @Inject constructor(
     private val repository: WallpaperRepository,
     private val magazine: Magazine,
+    private val rotationSlotResolver: RotationSlotResolver,
     private val wallpaperDelivery: WallpaperDelivery,
     private val appDataStore: AppDataStore,
     private val atmosphereDelivery: AtmosphereDelivery,
@@ -60,21 +62,24 @@ class RotationCoordinator @Inject constructor(
     private val isWorkInProgress = AtomicBoolean(false)
 
     /**
-     * Runs at most one rotation. [onApplied] fires as soon as the image is applied or delivered, before
-     * the buffer refill, so the screen-state receiver can release its broadcast early.
+     * Rotates every slot that is due, each under its own collection's policy, at most one call at a time.
+     * [screenOn] leaves out a slot only the lock screen shows: nobody sees it change until the next lock.
+     * [onApplied] fires once the images are applied or delivered, before the buffer refills, so the
+     * screen-state receiver can release its broadcast early.
      */
     // TODO tests: see vault note tests/Global Rotation Policy Tests.md
     suspend fun rotateOnce(
         logTag: String,
+        screenOn: Boolean = false,
         onApplied: () -> Unit = {}
-    ): RotationOutcome = guarded(logTag) { rotateGuarded(logTag, onApplied) }
+    ): RotationOutcome = guarded(logTag) { rotateGuarded(logTag, screenOn, onApplied) }
 
     /**
-     * Shows the newly active collection's prepared image regardless of its rotation policy. Shares the
-     * rotation guard, so the caller retries [RotationOutcome.ALREADY_RUNNING].
+     * Shows [slot]'s prepared image regardless of its rotation policy, if its collection has not been
+     * shown since it was assigned. Shares the rotation guard, so the caller retries [RotationOutcome.ALREADY_RUNNING].
      */
     // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
-    suspend fun applySwitch(): RotationOutcome = guarded(SWITCH_TAG) { switchGuarded() }
+    suspend fun applySwitch(slot: RotationSlot): RotationOutcome = guarded(SWITCH_TAG) { switchGuarded(slot) }
 
     private suspend fun guarded(logTag: String, work: suspend () -> RotationOutcome): RotationOutcome {
         if (!isWorkInProgress.compareAndSet(false, true)) {
@@ -98,78 +103,82 @@ class RotationCoordinator @Inject constructor(
         }
     }
 
-    // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
+    // TODO tests: see vault note tests/Rotation Slot Tests.md
     private suspend fun rotateGuarded(
         logTag: String,
+        screenOn: Boolean,
         onApplied: () -> Unit
     ): RotationOutcome {
-        val activeCollection = repository.getActiveCollectionOnce()
-        if (activeCollection == null) {
-            Log.w(TAG, "$logTag: no active collection. Skipping.")
+        val slots = rotationSlotResolver.current().filter { !screenOn || it.address != WallpaperDestination.LOCK }
+        if (slots.isEmpty()) {
+            Log.w(TAG, "$logTag: nothing to rotate. Skipping.")
             return RotationOutcome.NOT_DONE
         }
 
-        // Read fresh at rotation time: the global policy can have changed since the trigger was armed
-        val policy = activeCollection.rotationPolicy.policyOr(appDataStore.getRotationPolicy())
-        if (!policy.shouldRotateAt(activeCollection.lastWallpaperChangeAt)) {
-            Log.d(TAG, "$logTag: not due yet under $policy.")
-            return RotationOutcome.NOT_DONE
+        // Every slot is applied before any refill, so the second screen never waits on a render
+        val outcomes = slots.associateWith { applyIfDue(logTag, it) }
+        if (outcomes.values.any { it == DeliveryOutcome.SHOWN || it == DeliveryOutcome.DEFERRED }) onApplied()
+
+        outcomes.forEach { (slot, outcome) ->
+            if (outcome == DeliveryOutcome.SHOWN) magazine.refillDiskBuffer(slot.screen)
         }
 
-        // Pinned to the active collection as a switch re-anchors the gate to "due now"
-        val applied = magazine.withBufferFor(activeCollection.id) {
-            wallpaperDelivery.applyBufferWallpaper(activeCollection.id)
-        }
-        if (applied == null) {
-            Log.w(TAG, "$logTag: nothing prepared for collection ${activeCollection.id} yet. Skipping.")
-            return RotationOutcome.NOT_DONE
-        }
-
-        return when (applied) {
-            DeliveryOutcome.SHOWN -> {
-                repository.markWallpaperChanged(activeCollection.id)
-                onApplied()
-                magazine.refillDiskBuffer()
-                RotationOutcome.ROTATED
-            }
-
-            DeliveryOutcome.DEFERRED -> {
-                onApplied()
-                RotationOutcome.HANDED_OFF
-            }
-
+        return when {
+            DeliveryOutcome.SHOWN in outcomes.values -> RotationOutcome.ROTATED
+            DeliveryOutcome.DEFERRED in outcomes.values -> RotationOutcome.HANDED_OFF
             // Nothing was delivered, so nothing to advance and nothing to refill.
-            DeliveryOutcome.ALREADY_LIVE, DeliveryOutcome.FAILED-> RotationOutcome.NOT_DONE
+            else -> RotationOutcome.NOT_DONE
         }
     }
 
-    private suspend fun switchGuarded(): RotationOutcome {
-        val activeCollection = repository.getActiveCollectionOnce() ?: return RotationOutcome.NOT_DONE
+    /** Null when [slot] is not due or has nothing prepared. A shown image stamps the rotation clock. */
+    // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
+    private suspend fun applyIfDue(logTag: String, slot: RotationSlot): DeliveryOutcome? {
+        val collection = repository.getCollectionById(slot.collectionId) ?: return null
 
-        // The switch zeroed it, so a stamp means a rotation has already shown this collection since
-        if (activeCollection.lastWallpaperChangeAt != 0L) {
-            Log.d(TAG, "$SWITCH_TAG: collection ${activeCollection.id} was already shown since the switch.")
+        // Read fresh at rotation time: the global policy can have changed since the trigger was armed
+        val policy = collection.rotationPolicy.policyOr(appDataStore.getRotationPolicy())
+        if (!policy.shouldRotateAt(collection.lastWallpaperChangeAt)) {
+            Log.d(TAG, "$logTag: ${slot.address} not due yet under $policy.")
+            return null
+        }
+
+        // Pinned to the slot's collection as a switch re-anchors the gate to "due now"
+        val applied = magazine.withBufferFor(slot) { wallpaperDelivery.applyBufferWallpaper(slot) }
+        if (applied == null) {
+            Log.w(TAG, "$logTag: nothing prepared for collection ${slot.collectionId} on ${slot.address} yet. Skipping.")
+        }
+        if (applied == DeliveryOutcome.SHOWN) repository.markWallpaperChanged(slot.collectionId)
+        return applied
+    }
+
+    private suspend fun switchGuarded(slot: RotationSlot): RotationOutcome {
+        // The assignments may have moved on while this waited for the guard
+        if (slot !in rotationSlotResolver.current()) return RotationOutcome.NOT_DONE
+        val collection = repository.getCollectionById(slot.collectionId) ?: return RotationOutcome.NOT_DONE
+
+        // Assigning zeroed it, so a stamp means a rotation has already shown this collection since
+        if (collection.lastWallpaperChangeAt != 0L) {
+            Log.d(TAG, "$SWITCH_TAG: collection ${collection.id} was already shown since it was assigned.")
             return RotationOutcome.NOT_DONE
         }
 
         val atmosphere = wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE
         // Lock-only shows nothing until the next lock, which the zeroed anchor already makes due
-        if (!atmosphere && appDataStore.getWallpaperDestination() == WallpaperDestination.LOCK) {
-            return RotationOutcome.NOT_DONE
-        }
+        if (!atmosphere && slot.address == WallpaperDestination.LOCK) return RotationOutcome.NOT_DONE
 
-        val applied = magazine.withBufferFor(activeCollection.id) {
-            if (!atmosphere) wallpaperDelivery.applyBufferWallpaper(activeCollection.id)
+        val applied = magazine.withBufferFor(slot) {
+            if (!atmosphere) wallpaperDelivery.applyBufferWallpaper(slot)
             else if (atmosphereDelivery.deliverPreparedNow()) DeliveryOutcome.SHOWN
             else DeliveryOutcome.FAILED
         }
         if (applied != DeliveryOutcome.SHOWN) {
-            Log.w(TAG, "$SWITCH_TAG: nothing shown for collection ${activeCollection.id} ($applied); the next trigger will.")
+            Log.w(TAG, "$SWITCH_TAG: nothing shown for collection ${collection.id} ($applied); the next trigger will.")
             return RotationOutcome.NOT_DONE
         }
 
-        repository.markWallpaperChanged(activeCollection.id)
-        magazine.refillDiskBuffer()
+        repository.markWallpaperChanged(collection.id)
+        magazine.refillDiskBuffer(slot.screen)
         return RotationOutcome.ROTATED
     }
 
@@ -189,7 +198,27 @@ class RotationCoordinator @Inject constructor(
 
         repository.markWallpaperChanged(deliveredId)
 
-        val active = repository.getActiveCollectionOnce()
-        if (active?.id == deliveredId) magazine.refillDiskBuffer()
+        rotationSlotResolver.current()
+            .firstOrNull { it.collectionId == deliveredId }
+            ?.let { magazine.refillDiskBuffer(it.screen) }
+    }
+
+    /**
+     * What a service stop does: each slot lands on its own collection's default override, else the global
+     * default. Slots that land on the same image share one write.
+     */
+    // TODO tests: see vault note tests/Default Wallpaper Membership Tests.md (per-collection override)
+    suspend fun revertToDefault() {
+        val slots = rotationSlotResolver.current()
+        if (slots.isEmpty()) {
+            wallpaperDelivery.applyDefaultWallpaper()
+            return
+        }
+
+        slots.mapNotNull { slot -> repository.getCollectionDefaultOrGlobal(slot.collectionId)?.let { it to slot.address } }
+            .groupBy({ it.first }, { it.second })
+            .forEach { (wallpaper, addresses) ->
+                wallpaperDelivery.applyWallpaper(wallpaper, addresses.singleOrNull() ?: WallpaperDestination.BOTH)
+            }
     }
 }

@@ -14,7 +14,6 @@ import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycleTracker
-import com.ninecsdev.wallpaperchanger.logic.delivery.WallpaperDelivery
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationCoordinator
 import com.ninecsdev.wallpaperchanger.logic.rotation.Magazine
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationOutcome
@@ -33,6 +32,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -47,7 +47,6 @@ class RotationService : Service() {
     @Inject lateinit var notificationHelper: NotificationHelper
     @Inject lateinit var repository: WallpaperRepository
     @Inject lateinit var magazine: Magazine
-    @Inject lateinit var wallpaperDelivery: WallpaperDelivery
     @Inject lateinit var lifecycleTracker: ServiceLifecycleTracker
     @Inject lateinit var serviceLifecycle: ServiceLifecycle
     @Inject lateinit var appDataStore: AppDataStore
@@ -121,7 +120,7 @@ class RotationService : Service() {
         serviceScope.launch {
             val startup = serviceLifecycle.onIntent(
                 ServiceIntent.ServiceStarting(
-                    hasActiveCollection = repository.getActiveCollectionOnce() != null,
+                    hasActiveCollection = repository.getLockCollection() != null,
                     policy = appDataStore.getBatterySaverPolicy()
                 )
             )
@@ -159,7 +158,7 @@ class RotationService : Service() {
         notificationJob = serviceScope.launch {
             combine(
                 serviceLifecycle.lifecycleIntent,
-                repository.activeCollectionFlow()
+                repository.lockCollectionFlow()
             ) { state, collection -> notificationContentFor(state, collection) }
                 .map { notificationHelper.textFor(it) }
                 .distinctUntilChanged()
@@ -183,9 +182,7 @@ class RotationService : Service() {
     /** Non-cancellable so a scope teardown cannot leave the last rotated image standing. */
     private suspend fun revertToDefaultIfRequested() {
         withContext(NonCancellable) {
-            if (appDataStore.shouldRevertToDefault()) {
-                wallpaperDelivery.applyDefaultWallpaper(useCollectionOverride = true)
-            }
+            if (appDataStore.shouldRevertToDefault()) rotationCoordinator.revertToDefault()
         }
     }
 
@@ -224,15 +221,17 @@ class RotationService : Service() {
     private fun startSwitchCollector() {
         switchJob?.cancel()
         switchJob = serviceScope.launch(Dispatchers.IO) {
-            var previous = magazine.loadedCollectionId.value
-            magazine.loadedCollectionId.collect { loaded ->
-                val switched = loaded != null && loaded != previous
-                previous = loaded
-                if (!switched) return@collect
+            // Slots that were ready when rotation started are not switches
+            var previous = magazine.readySlots.first()
+            magazine.readySlots.collect { ready ->
+                val switched = ready - previous
+                previous = ready
 
-                // Detached like the scheduler's rotation: a pause cancels the wait, never a half-done apply
-                while (serviceScope.async { rotationCoordinator.applySwitch() }.await() == RotationOutcome.ALREADY_RUNNING) {
-                    delay(RotationCoordinator.ALREADY_RUNNING_RETRY_DELAY_MS.milliseconds)
+                for (slot in switched) {
+                    // Detached like the scheduler's rotation: a pause cancels the wait, never a half-done apply
+                    while (serviceScope.async { rotationCoordinator.applySwitch(slot) }.await() == RotationOutcome.ALREADY_RUNNING) {
+                        delay(RotationCoordinator.ALREADY_RUNNING_RETRY_DELAY_MS.milliseconds)
+                    }
                 }
             }
         }

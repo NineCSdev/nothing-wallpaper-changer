@@ -50,7 +50,7 @@ class AtmosphereDelivery @Inject constructor(
     // TODO tests: see vault note tests/Atmosphere Delivery Tests.md
     suspend fun deliverPrepared(collectionId: Long?): Boolean = withContext(Dispatchers.IO) {
         // Set before publishing so the display confirmation can never arrive ahead of it
-        val latched = InFlightDelivery(collectionId, wallpaperRecordStore.snapshot().bufferedWallpaperId)
+        val latched = InFlightDelivery(collectionId, wallpaperRecordStore.snapshot().lock.bufferedWallpaperId)
         try {
             inFlight.set(latched)
             if (!AtmosphereSource.promotePending(appContext.filesDir)) {
@@ -77,7 +77,7 @@ class AtmosphereDelivery @Inject constructor(
         try {
             // A rotation the engine was still holding is replaced by this one, so its confirmation will never come
             inFlight.set(null)
-            val bufferedId = wallpaperRecordStore.snapshot().bufferedWallpaperId
+            val bufferedId = wallpaperRecordStore.snapshot().lock.bufferedWallpaperId
             if (!AtmosphereSource.promotePending(appContext.filesDir)) return@withContext false
 
             sendReload(fromRotation = false)

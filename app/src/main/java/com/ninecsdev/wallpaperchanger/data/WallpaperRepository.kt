@@ -31,6 +31,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -117,26 +118,40 @@ class WallpaperRepository @Inject constructor(
         dao.observeImagesForCollection(collectionId)
 
     /**
-     * The active collection with its available images (null when none), so self-heal never re-selects a
+     * A collection with its available images (null once it is gone), so self-heal never re-selects a
      * known-broken source. Image changes always re-emit; only collection-row churn is filtered, by [magazineRebuildKey].
      */
+    fun collectionImagesFlow(collectionId: Long): Flow<Pair<WallpaperCollection, List<WallpaperImage>>?> =
+        dao.observeCollectionById(collectionId).withAvailableImages()
+
+    /** The collection the atmosphere engine draws from, as [collectionImagesFlow]. */
+    fun lockCollectionImagesFlow(): Flow<Pair<WallpaperCollection, List<WallpaperImage>>?> =
+        dao.observeLockCollection().withAvailableImages()
+
     @OptIn(ExperimentalCoroutinesApi::class)
-    fun activeCollectionImagesFlow(): Flow<Pair<WallpaperCollection, List<WallpaperImage>>?> =
-        dao.observeLockCollection()
-            .distinctUntilChangedBy(::magazineRebuildKey)
+    private fun Flow<WallpaperCollection?>.withAvailableImages(): Flow<Pair<WallpaperCollection, List<WallpaperImage>>?> =
+        distinctUntilChangedBy(::magazineRebuildKey)
             .flatMapLatest { collection ->
                 if (collection == null) flowOf(null)
                 else dao.observeAvailableImagesForCollection(collection.id).map { collection to it }
             }
 
     /**
-     * What a magazine rebuild depends on. Any other column changing must not reach [activeCollectionImagesFlow]:
+     * What a magazine rebuild depends on. Any other column changing must not reach [collectionImagesFlow]:
      * a rebuild reshuffles the magazine and destroys its no-repeat ordering. It gates re-subscription
      * only, upstream of the images query, so image changes still propagate.
      */
     private fun magazineRebuildKey(collection: WallpaperCollection?) = collection?.id to collection?.defaultCropRule
 
-    fun activeCollectionFlow(): Flow<WallpaperCollection?> = dao.observeLockCollection()
+    fun collectionFlow(collectionId: Long): Flow<WallpaperCollection?> = dao.observeCollectionById(collectionId)
+
+    fun lockCollectionFlow(): Flow<WallpaperCollection?> = dao.observeLockCollection()
+
+    /** The lock and the home collection's ids, both null when nothing is assigned. */
+    fun assignedCollectionIdsFlow(): Flow<Pair<Long?, Long?>> =
+        dao.observeAssignedCollections()
+            .map { assigned -> assigned.firstOrNull { it.isLockCollection }?.id to assigned.firstOrNull { it.isHomeCollection }?.id }
+            .distinctUntilChanged()
 
     /** Two aggregate queries rather than two per collection. A collection with no images is absent from the map. */
     // TODO tests: see vault note tests/Collection Picker Tests.md
@@ -486,14 +501,12 @@ class WallpaperRepository @Inject constructor(
     // Per-collection default overrides
 
     /**
-     * What a service stop or pause reverts to: the active collection's override, else the global default.
+     * What a service stop reverts [collectionId]'s screens to: its override, else the global default.
      * An unavailable override falls through to the global.
      */
     // TODO tests: see vault note tests/Default Wallpaper Membership Tests.md (per-collection override)
-    suspend fun getCollectionDefaultOrGlobal(): WallpaperImage? {
-        val override = dao.getLockCollection()?.let { dao.getCollectionDefaultWallpaper(it.id) }
-        return override?.takeIf { it.isAvailable } ?: getDefaultWallpaper()
-    }
+    suspend fun getCollectionDefaultOrGlobal(collectionId: Long): WallpaperImage? =
+        dao.getCollectionDefaultWallpaper(collectionId)?.takeIf { it.isAvailable } ?: getDefaultWallpaper()
 
     /** Null clears the override. */
     suspend fun setCollectionDefaultWallpaper(collectionId: Long, wallpaperId: Long?) =
@@ -639,7 +652,7 @@ class WallpaperRepository @Inject constructor(
     suspend fun getCollectionById(collectionId: Long): WallpaperCollection? =
         dao.getCollectionById(collectionId)
 
-    suspend fun getActiveCollectionOnce(): WallpaperCollection? = dao.getLockCollection()
+    suspend fun getLockCollection(): WallpaperCollection? = dao.getLockCollection()
 
     suspend fun setActiveCollection(collectionId: Long) = assignCollection(collectionId, WallpaperDestination.BOTH)
 

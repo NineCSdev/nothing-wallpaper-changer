@@ -10,6 +10,7 @@ import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
 import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import com.ninecsdev.wallpaperchanger.util.writeAtomically
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -34,9 +35,10 @@ sealed class BufferPreparationResult {
 }
 
 /**
- * Owns what is prepared for the next rotation. Only one shape exists at a time (a WebP buffer for
- * static, a staged container with seeds for atmosphere), so which file exists records which mode
- * prepared it.
+ * Owns what is prepared for each screen's next rotation; a rotation that writes both screens prepares
+ * on the lock screen's. There only one shape exists at a time (a WebP buffer for static, a staged
+ * container with seeds for atmosphere), so which file exists records which mode prepared it. The home
+ * screen's is always a WebP buffer, since only the lock screen's rotation feeds the engine.
  */
 @Singleton
 class WallpaperBuffer @Inject constructor(
@@ -47,29 +49,32 @@ class WallpaperBuffer @Inject constructor(
 ) {
     private companion object {
         const val TAG = "WallpaperBuffer"
-        const val BUFFER_FILENAME = "buffer_next.webp"
-        const val TEMP_FILENAME = "buffer_temp.webp"
-        const val COMPRESSION_QUALITY = 95 // Quality left high as only 1 image will exist at any time
+        const val COMPRESSION_QUALITY = 95 // Quality left high as only 1 image per screen will exist at any time
     }
 
-    private fun getBufferFile(): File = File(appContext.cacheDir, BUFFER_FILENAME)
+    private fun getBufferFile(screen: WallpaperScreen): File = File(appContext.cacheDir, "buffer_next${screen.suffix}.webp")
+
+    private fun getTempFile(screen: WallpaperScreen): File = File(appContext.cacheDir, "buffer_temp${screen.suffix}.webp")
+
+    private val WallpaperScreen.suffix: String get() = if (this == WallpaperScreen.LOCK) "" else "_home"
 
     /** Files a cache clear must leave alone, finished and in-flight. */
-    fun bufferFiles(): Set<File> = setOf(getBufferFile(), File(appContext.cacheDir, TEMP_FILENAME))
+    fun bufferFiles(): Set<File> = WallpaperScreen.entries.flatMapTo(mutableSetOf()) { listOf(getBufferFile(it), getTempFile(it)) }
 
     /** Null when nothing usable is prepared. */
-    suspend fun preparedCollectionId(): Long? = wallpaperRecordStore.snapshot().bufferedCollectionId
+    suspend fun preparedCollectionId(screen: WallpaperScreen): Long? = wallpaperRecordStore.snapshot().of(screen).bufferedCollectionId
 
     /** The artifact may stay on disk but belongs to no rotation. */
-    suspend fun forgetPrepared() = wallpaperRecordStore.setBufferedWallpaper(null, null)
+    suspend fun forgetPrepared(screen: WallpaperScreen) = wallpaperRecordStore.setBufferedWallpaper(screen, null, null)
 
     /**
-     * Null when nothing is prepared; the caller owns the stream. Falls back to the staged atmosphere
+     * Null when nothing is prepared; the caller owns the stream. The lock screen's falls back to the staged atmosphere
      * delivery (engine framing) if the engine stopped being the system wallpaper; the next refill fixes the shape.
      */
-    suspend fun openPrepared(): InputStream? = withContext(Dispatchers.IO) {
-        val buffer = getBufferFile()
+    suspend fun openPrepared(screen: WallpaperScreen): InputStream? = withContext(Dispatchers.IO) {
+        val buffer = getBufferFile(screen)
         if (buffer.exists()) return@withContext buffer.inputStream()
+        if (screen != WallpaperScreen.LOCK) return@withContext null
 
         val staged = AtmosphereSource.readPending(appContext.filesDir)
         if (staged == null) {
@@ -81,13 +86,16 @@ class WallpaperBuffer @Inject constructor(
         ByteArrayInputStream(staged.imageBytes)
     }
 
-    /** Prepares the next wallpaper for whichever mode is currently effective. */
+    /** Prepares [screen]'s next wallpaper for whichever mode is currently effective. */
     // TODO tests: see vault note tests/Atmosphere Delivery Tests.md (zoom-fix gating by effective mode)
-    suspend fun prepareNextWallpaper(wallpaper: WallpaperImage, cropRule: CropRule): BufferPreparationResult {
+    suspend fun prepareNextWallpaper(screen: WallpaperScreen, wallpaper: WallpaperImage, cropRule: CropRule): BufferPreparationResult {
         return try {
             when (modeResolver.effectiveMode()) {
-                WallpaperMode.ATMOSPHERE -> stageAtmosphereDelivery(wallpaper, cropRule)
-                WallpaperMode.STATIC -> writeStaticBuffer(wallpaper, cropRule)
+                WallpaperMode.ATMOSPHERE ->
+                    if (screen == WallpaperScreen.LOCK) stageAtmosphereDelivery(wallpaper, cropRule)
+                    // The engine owns both screens, so the home screen has no rotation to prepare for
+                    else BufferPreparationResult.Failure(definitive = false)
+                WallpaperMode.STATIC -> writeStaticBuffer(screen, wallpaper, cropRule)
             }
         } catch (e: CancellationException) {
             // Not a preparation failure: the caller is being torn down
@@ -117,7 +125,7 @@ class WallpaperBuffer @Inject constructor(
             if (!AtmosphereSource.writePending(appContext.filesDir, render.seeds, imageBytes)) {
                 return BufferPreparationResult.Failure(definitive = false)
             }
-            wallpaperRecordStore.setBufferedWallpaper(wallpaper.id, wallpaper.collectionId)
+            wallpaperRecordStore.setBufferedWallpaper(WallpaperScreen.LOCK, wallpaper.id, wallpaper.collectionId)
             Log.d(TAG, "Staged atmosphere delivery: ${imageBytes.size / 1024} KB | Rule: $cropRule")
         } finally {
             render.bitmap.recycle()
@@ -126,14 +134,15 @@ class WallpaperBuffer @Inject constructor(
     }
 
     private suspend fun writeStaticBuffer(
+        screen: WallpaperScreen,
         wallpaper: WallpaperImage,
         cropRule: CropRule
     ): BufferPreparationResult {
         val rendered = renderer.renderStatic(wallpaper, cropRule) ?: return BufferPreparationResult.Failure(definitive = false)
         try {
-            AtmosphereSource.clearPending(appContext.filesDir)
-            writeBuffer(rendered, cropRule)
-            wallpaperRecordStore.setBufferedWallpaper(wallpaper.id, wallpaper.collectionId)
+            if (screen == WallpaperScreen.LOCK) AtmosphereSource.clearPending(appContext.filesDir)
+            writeBuffer(screen, rendered, cropRule)
+            wallpaperRecordStore.setBufferedWallpaper(screen, wallpaper.id, wallpaper.collectionId)
         } finally {
             rendered.recycle()
         }
@@ -141,19 +150,19 @@ class WallpaperBuffer @Inject constructor(
     }
 
     private fun discardStaticBuffer() {
-        val buffer = getBufferFile()
+        val buffer = getBufferFile(WallpaperScreen.LOCK)
         if (buffer.exists() && !buffer.delete()) {
             Log.w(TAG, "Could not delete the static buffer")
         }
     }
 
     /** Hops to IO itself: two of the three refill callers reach here from a main-thread scope. */
-    private suspend fun writeBuffer(bitmap: Bitmap, cropRule: CropRule) = withContext(Dispatchers.IO) {
-        val bufferFile = getBufferFile()
+    private suspend fun writeBuffer(screen: WallpaperScreen, bitmap: Bitmap, cropRule: CropRule) = withContext(Dispatchers.IO) {
+        val bufferFile = getBufferFile(screen)
         // Written aside and swapped in: the rotation consumer may open this file at any moment.
-        writeAtomically(File(appContext.cacheDir, TEMP_FILENAME), bufferFile) { temp ->
+        writeAtomically(getTempFile(screen), bufferFile) { temp ->
             Bitmaps.compressToFile(bitmap, temp, quality = COMPRESSION_QUALITY)
         }
-        Log.d(TAG, "Buffer ready: ${bufferFile.length() / 1024} KB | Rule: $cropRule")
+        Log.d(TAG, "Buffer ready for $screen: ${bufferFile.length() / 1024} KB | Rule: $cropRule")
     }
 }

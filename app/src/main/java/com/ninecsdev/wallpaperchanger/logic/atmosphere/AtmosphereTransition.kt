@@ -56,10 +56,10 @@ class AtmosphereTransition @Inject constructor(
 
     /** Whether anything exists to feed the renderer. Gates the set-atmosphere button. */
     val canEnter: Flow<Boolean> = combine(
-        repository.activeCollectionImagesFlow(),
+        repository.lockCollectionImagesFlow(),
         repository.defaultWallpaperFlow()
-    ) { activeSnapshot, default ->
-        (activeSnapshot?.second?.isNotEmpty() == true) || default?.isAvailable == true
+    ) { lockSnapshot, default ->
+        (lockSnapshot?.second?.isNotEmpty() == true) || default?.isAvailable == true
     }
 
     /** Stages the source and clears the lock screen for the caller's picker hand-off; writes no preference. */
@@ -83,7 +83,7 @@ class AtmosphereTransition @Inject constructor(
 
         // Non-cancellable: it is the second half of the mode write above, and abandoning it leaves
         // the next rotation applying an atmosphere-framed wallpaper in static
-        withContext(NonCancellable) { magazine.refillDiskBuffer() }
+        withContext(NonCancellable) { magazine.refillDiskBuffers() }
 
         val stillLive = modeResolver.isAtmosphereEngineActive()
         _liveness.value = stillLive
@@ -118,7 +118,7 @@ class AtmosphereTransition @Inject constructor(
         }
 
         if (wasLive == false && appDataStore.getWallpaperMode() == WallpaperMode.ATMOSPHERE) {
-            magazine.refillDiskBuffer()
+            magazine.refillDiskBuffers()
         }
     }
 

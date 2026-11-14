@@ -2,6 +2,7 @@ package com.ninecsdev.wallpaperchanger.logic.atmosphere
 
 import android.util.Log
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
+import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecord
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
@@ -15,6 +16,7 @@ import javax.inject.Singleton
 @Singleton
 class AtmosphereSourceProvisioner @Inject constructor(
     private val repository: WallpaperRepository,
+    private val appDataStore: AppDataStore,
     private val wallpaperRecordStore: WallpaperRecordStore,
     private val renderer: WallpaperRenderer,
     private val atmosphereDelivery: AtmosphereDelivery
@@ -58,17 +60,17 @@ class AtmosphereSourceProvisioner @Inject constructor(
     }
 
     /**
-     * Order: the wallpaper on screen ([WallpaperRecord.appliedWallpaperId], which may belong to a
-     * previously active collection and keeps its own crop rule and edits), the active collection's
-     * first available image, then the default wallpaper.
+     * Order: the wallpaper on screen ([WallpaperRecord.appliedFor], which may belong to a collection
+     * no longer assigned and keeps its own crop rule and edits), the lock collection's first available
+     * image, then the default wallpaper.
      */
     private suspend fun resolveSource(): Pair<WallpaperImage, CropRule>? {
         onScreenWallpaper()?.let { return it }
 
-        val activeSnapshot = repository.activeCollectionImagesFlow().first()
-        val firstAvailable = activeSnapshot?.second?.firstOrNull()
-        if (activeSnapshot != null && firstAvailable != null) {
-            return firstAvailable to activeSnapshot.first.defaultCropRule
+        val lockSnapshot = repository.lockCollectionImagesFlow().first()
+        val firstAvailable = lockSnapshot?.second?.firstOrNull()
+        if (lockSnapshot != null && firstAvailable != null) {
+            return firstAvailable to lockSnapshot.first.defaultCropRule
         }
         val default = repository.getDefaultWallpaper() ?: return null
         if (!default.isAvailable) return null
@@ -77,7 +79,7 @@ class AtmosphereSourceProvisioner @Inject constructor(
     }
 
     private suspend fun onScreenWallpaper(): Pair<WallpaperImage, CropRule>? {
-        val appliedId = wallpaperRecordStore.snapshot().appliedWallpaperId ?: return null
+        val appliedId = wallpaperRecordStore.snapshot().appliedFor(appDataStore.getWallpaperDestination()) ?: return null
         return wallpaperById(appliedId)
     }
 

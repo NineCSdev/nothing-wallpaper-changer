@@ -11,13 +11,19 @@ import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -34,6 +40,7 @@ class RotationScheduler @Inject constructor(
     private val repository: WallpaperRepository,
     private val appDataStore: AppDataStore,
     private val rotationCoordinator: RotationCoordinator,
+    private val rotationSlotResolver: RotationSlotResolver,
     private val wallpaperModeResolver: WallpaperModeResolver
 ) {
     private companion object {
@@ -54,8 +61,6 @@ class RotationScheduler @Inject constructor(
     private data class Arm(
         val collection: WallpaperCollection?,
         val globalPolicy: RotationPolicy,
-        val destination: WallpaperDestination,
-        val desiredMode: WallpaperMode,
         val screenOn: Boolean
     )
 
@@ -68,16 +73,26 @@ class RotationScheduler @Inject constructor(
         job?.cancel()
         job = scope.launch(Dispatchers.IO) {
             combine(
-                // Only these three columns change what to wait for
-                repository.activeCollectionFlow().distinctUntilChangedBy { Triple(it?.id, it?.rotationPolicy, it?.lastWallpaperChangeAt) },
+                seenCollectionFlow(),
                 appDataStore.rotationPolicyFlow(),
-                appDataStore.wallpaperDestinationFlow(),
-                appDataStore.wallpaperModeFlow(),
                 screenOn,
                 ::Arm
             ).collectLatest { arm -> awaitAndRotate(arm, scope) }
         }
     }
+
+    /**
+     * The collection of the one slot whose rotation shows with the screen on. A lock-only slot has
+     * none: its image matters at the next unlock, which the screen-off trigger already owns.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun seenCollectionFlow(): Flow<WallpaperCollection?> =
+        rotationSlotResolver.slots
+            .map { slots -> slots.firstOrNull { it.address != WallpaperDestination.LOCK }?.collectionId }
+            .distinctUntilChanged()
+            .flatMapLatest { collectionId -> if (collectionId == null) flowOf(null) else repository.collectionFlow(collectionId) }
+            // Only these three columns change what to wait for
+            .distinctUntilChangedBy { Triple(it?.id, it?.rotationPolicy, it?.lastWallpaperChangeAt) }
 
     /** Stops arming. Safe to call when not started, and deliberately does **not** abort a running rotation */
     fun stop() {
@@ -88,9 +103,6 @@ class RotationScheduler @Inject constructor(
     private suspend fun awaitAndRotate(arm: Arm, scope: CoroutineScope) {
         val collection = arm.collection ?: return
         if (!arm.screenOn) return
-
-        // With the lock-only the image matters at the next unlock, which the screen-off trigger already owns
-        if (arm.destination == WallpaperDestination.LOCK) return
 
         // Atmosphere holds its source until the panel is dark and morphs on unlock. Also, load-bearing
         // for concurrency: that path releases the busy guard at delivery, so a tick here could overlap it.
@@ -111,8 +123,8 @@ class RotationScheduler @Inject constructor(
             // Launched into the owning scope as the rotation writes the very timestamp this collector watches.
             // Awaiting keeps the retry below; cancelling the await abandons the result, never the rotation.
             // Only RotationService.onDestroy can cancel that.
-            when (val outcome = scope.async { rotationCoordinator.rotateOnce(TAG) }.await()) {
-                // The timestamp write re-emits the active collection, cancelling this and re-arming with the new anchor
+            when (val outcome = scope.async { rotationCoordinator.rotateOnce(TAG, screenOn = true) }.await()) {
+                // The timestamp write re-emits the collection, cancelling this and re-arming with the new anchor
                 RotationOutcome.ROTATED, RotationOutcome.HANDED_OFF -> return
 
                 RotationOutcome.NOT_DONE -> {

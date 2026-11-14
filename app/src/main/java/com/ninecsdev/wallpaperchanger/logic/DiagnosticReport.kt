@@ -65,7 +65,7 @@ class DiagnosticReport @Inject constructor(
         val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
         val power = appContext.getSystemService(PowerManager::class.java)
         val activity = appContext.getSystemService(ActivityManager::class.java)
-        val active = repository.getActiveCollectionOnce()
+        val active = repository.getLockCollection()
         val images = active?.let { repository.getImagesForCollection(it.id).first() }.orEmpty()
 
         val collection = if (active == null) "none" else {

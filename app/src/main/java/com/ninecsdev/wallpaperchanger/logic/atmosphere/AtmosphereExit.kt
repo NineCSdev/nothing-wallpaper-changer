@@ -10,6 +10,8 @@ import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
+import com.ninecsdev.wallpaperchanger.model.enums.screens
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -80,7 +82,7 @@ class AtmosphereExit @Inject constructor(
         return try {
             setToBothScreens(rendered).also { applied ->
                 if (applied) {
-                    wallpaperRecordStore.setAppliedWallpaperId(wallpaper.id)
+                    wallpaperRecordStore.setAppliedWallpaperId(WallpaperDestination.BOTH.screens, wallpaper.id)
                     Log.i(TAG, "Left atmosphere by applying $description.")
                 }
             }
@@ -98,5 +100,5 @@ class AtmosphereExit @Inject constructor(
         WallpaperManager.getInstance(appContext).clear()
     }.onFailure { Log.e(TAG, "Could not clear to the built-in wallpaper", it) }
         .isSuccess
-        .also { cleared -> if (cleared) wallpaperRecordStore.setAppliedWallpaperId(null) }
+        .also { cleared -> if (cleared) wallpaperRecordStore.setAppliedWallpaperId(WallpaperDestination.BOTH.screens, null) }
 }
