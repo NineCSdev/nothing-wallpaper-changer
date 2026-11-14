@@ -24,6 +24,7 @@ import java.time.LocalDate
 @Composable
 fun BackupRoute(
     onBack: () -> Unit,
+    onCollectionsRestored: () -> Unit,
     onStartService: () -> Unit
 ) {
     val viewModel: BackupViewModel = hiltViewModel()
@@ -83,8 +84,9 @@ fun BackupRoute(
         onStartService = onStartService,
         // A finished restore so it hands the user back to the app
         onFinishImport = {
+            val restored = (importState.step as? BackupImportStep.Done)?.summary?.collections ?: 0
             importViewModel.onDismissed()
-            onBack()
+            if (restored > 0) onCollectionsRestored() else onBack()
         }
     )
 }

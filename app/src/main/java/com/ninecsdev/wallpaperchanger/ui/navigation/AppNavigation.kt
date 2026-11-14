@@ -57,6 +57,11 @@ fun AppNavigation(
             navController.popBackStack()
         }
     }
+    val leaveSetup: () -> Unit = {
+        navController.navigate(Route.MAIN) {
+            popUpTo(Route.SETUP) { inclusive = true }
+        }
+    }
 
     // Collected out here rather than inside the destination: the collection that asks for a start
     // may finish saving after the user has already navigated on, and the request is still theirs
@@ -88,7 +93,7 @@ fun AppNavigation(
         navController = navController,
         startDestination = if (startsWithSetup) Route.SETUP else Route.MAIN,
         enterTransition = { NavigationTransitions.enterDefault },
-        exitTransition = { NavigationTransitions.exitDefault },
+        exitTransition = { NavigationTransitions.exitToward(targetState.destination.route) },
         popEnterTransition = { NavigationTransitions.enterDefault },
         popExitTransition = { NavigationTransitions.exitDefault },
         predictivePopEnterTransition = { NavigationTransitions.predictivePopEnter(targetState.destination.route) },
@@ -96,11 +101,6 @@ fun AppNavigation(
         modifier = modifier
     ) {
         composable(route = Route.SETUP) {
-            val leaveSetup = {
-                navController.navigate(Route.MAIN) {
-                    popUpTo(Route.SETUP) { inclusive = true }
-                }
-            }
             SetupRoute(
                 viewModel = setupViewModel,
                 onLeave = leaveSetup,
@@ -213,7 +213,19 @@ fun AppNavigation(
         composable(
             route = Route.BACKUP
         ) {
-            BackupRoute(onBack = popBack, onStartService = onStartClick)
+            BackupRoute(
+                onBack = popBack,
+                // A restore begun from the setup ends it, so it lands on Main without showing the setup again
+                onCollectionsRestored = {
+                    if (navController.previousBackStackEntry?.destination?.route == Route.SETUP) {
+                        setupViewModel.markSeen()
+                        leaveSetup()
+                    } else {
+                        popBack()
+                    }
+                },
+                onStartService = onStartClick
+            )
         }
     }
 }
@@ -265,6 +277,9 @@ private object NavigationTransitions {
     )
 
     private val slideRoutes = setOf(Route.MAIN, Route.COLLECTIONS)
+
+    fun exitToward(targetRoute: String?): ExitTransition =
+        if (targetRoute in slideRoutes) exitMain_Collections else exitDefault
 
     fun predictivePopEnter(targetRoute: String?): EnterTransition =
         if (targetRoute in slideRoutes) popEnterMain_Collections else enterDefault
