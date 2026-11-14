@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.painterResource
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -295,7 +296,12 @@ private fun EditCardHeader(
             CollectionMetadataLine(
                 type = collection.type,
                 imageCount = imageCount,
-                isActive = collection.isActive
+                assignedLabel = when {
+                    collection.isLockCollection && collection.isHomeCollection -> R.string.edit_collection_meta_active
+                    collection.isLockCollection -> R.string.edit_collection_meta_lock
+                    collection.isHomeCollection -> R.string.edit_collection_meta_home
+                    else -> null
+                }
             )
         }
 
@@ -374,7 +380,7 @@ private fun EditableTitle(
 private fun CollectionMetadataLine(
     type: CollectionType,
     imageCount: Int,
-    isActive: Boolean
+    @StringRes assignedLabel: Int?
 ) {
     val typeLabel = stringResource(
         if (type == CollectionType.FOLDER) R.string.edit_collection_meta_folder
@@ -388,14 +394,14 @@ private fun CollectionMetadataLine(
             style = NothingType.metaLabel,
             color = NothingWhite.copy(alpha = 0.45f)
         )
-        if (isActive) {
+        if (assignedLabel != null) {
             Text(
                 text = "·",
                 style = NothingType.metaLabel,
                 color = NothingWhite.copy(alpha = 0.45f)
             )
             Text(
-                text = stringResource(R.string.edit_collection_meta_active),
+                text = stringResource(assignedLabel),
                 style = NothingType.metaLabel,
                 color = NothingGreen
             )

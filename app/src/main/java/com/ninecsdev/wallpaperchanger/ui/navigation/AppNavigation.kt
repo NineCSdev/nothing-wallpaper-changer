@@ -132,8 +132,8 @@ fun AppNavigation(
                 MainRoute(
                     viewModel = mainViewModel,
                     onOpenCollections = { navController.navigate(Route.COLLECTIONS) },
-                    onCreateCollection = {
-                        collectionListViewModel.requestCreateOnArrival()
+                    onCreateCollection = { target ->
+                        collectionListViewModel.requestCreateOnArrival(assignTo = target)
                         navController.navigate(Route.COLLECTIONS)
                     },
                     onOpenSettings = { navController.navigate(Route.SETTINGS) },

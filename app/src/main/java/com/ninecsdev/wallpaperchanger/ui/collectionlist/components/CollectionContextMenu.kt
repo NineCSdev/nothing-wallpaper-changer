@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ninecsdev.wallpaperchanger.R
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.ui.theme.CardCornerRadius
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
@@ -35,9 +36,11 @@ import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 @Composable
 internal fun CollectionTileContextMenu(
     isPinned: Boolean,
-    isActive: Boolean,
+    isLockCollection: Boolean,
+    isHomeCollection: Boolean,
+    isSplit: Boolean,
     onTogglePin: () -> Unit,
-    onSetActive: () -> Unit,
+    onAssign: (WallpaperDestination) -> Unit,
     onEdit: () -> Unit,
     tile: @Composable (onLongClick: () -> Unit) -> Unit
 ) {
@@ -74,11 +77,24 @@ internal fun CollectionTileContextMenu(
                 label = stringResource(if (isPinned) R.string.collection_menu_unpin else R.string.collection_menu_pin),
                 onClick = { expanded = false; onTogglePin() }
             )
-            ContextMenuItem(
-                label = stringResource(R.string.collection_menu_set_active),
-                enabled = !isActive,
-                onClick = { expanded = false; onSetActive() }
-            )
+            if (isSplit) {
+                ContextMenuItem(
+                    label = stringResource(R.string.collection_menu_set_lock),
+                    enabled = !isLockCollection,
+                    onClick = { expanded = false; onAssign(WallpaperDestination.LOCK) }
+                )
+                ContextMenuItem(
+                    label = stringResource(R.string.collection_menu_set_home),
+                    enabled = !isHomeCollection,
+                    onClick = { expanded = false; onAssign(WallpaperDestination.HOME) }
+                )
+            } else {
+                ContextMenuItem(
+                    label = stringResource(R.string.collection_menu_set_active),
+                    enabled = !isLockCollection,
+                    onClick = { expanded = false; onAssign(WallpaperDestination.BOTH) }
+                )
+            }
             ContextMenuItem(
                 label = stringResource(R.string.collection_menu_edit),
                 onClick = { expanded = false; onEdit() }

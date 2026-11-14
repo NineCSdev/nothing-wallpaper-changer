@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -36,6 +37,7 @@ import com.ninecsdev.wallpaperchanger.model.enums.CollectionSortOrder
 import com.ninecsdev.wallpaperchanger.model.enums.AppCollectionRole
 import com.ninecsdev.wallpaperchanger.model.enums.CollectionType
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 import com.ninecsdev.wallpaperchanger.model.ServiceState
 import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
@@ -139,6 +141,11 @@ fun CollectionListScreen(
                 if (uiState.allCollections.isEmpty()) {
                     EmptyCollectionsView(onRestoreBackup = onRestoreBackup)
                 } else {
+                    // Each screen rotating its own collection, whether or not that is in effect right now
+                    val isSplit = remember(uiState.allCollections) {
+                        uiState.allCollections.find { it.isLockCollection }?.id != uiState.allCollections.find { it.isHomeCollection }?.id
+                    }
+
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(2),
                         contentPadding = PaddingValues(20.dp),
@@ -149,9 +156,11 @@ fun CollectionListScreen(
                         items(uiState.allCollections, key = { it.id }) { collection ->
                             CollectionTileContextMenu(
                                 isPinned = collection.isPinned,
-                                isActive = collection.isActive,
+                                isLockCollection = collection.isLockCollection,
+                                isHomeCollection = collection.isHomeCollection,
+                                isSplit = isSplit,
                                 onTogglePin = { actions.togglePinned(collection.id) },
-                                onSetActive = { actions.setActiveCollection(collection.id) },
+                                onAssign = { screens -> actions.assignCollection(collection.id, screens) },
                                 onEdit = { onEditCollection(collection.id) }
                             ) { onLongClick ->
                                 CollectionGridItem(
@@ -296,5 +305,5 @@ private object PreviewCollectionListActions : CollectionListActions {
     override fun syncEditingCollection() {}
     override fun restoreRemovedImages() {}
     override fun togglePinned(collectionId: Long) {}
-    override fun setActiveCollection(collectionId: Long) {}
+    override fun assignCollection(collectionId: Long, screens: WallpaperDestination) {}
 }

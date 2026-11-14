@@ -11,6 +11,7 @@ import com.ninecsdev.wallpaperchanger.ui.components.rememberAtmosphereEntry
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.ui.components.hasPartialMediaAccess
 import com.ninecsdev.wallpaperchanger.ui.components.mediaAccessPermissions
 import com.ninecsdev.wallpaperchanger.ui.components.openAppSettings
@@ -20,7 +21,7 @@ import com.ninecsdev.wallpaperchanger.ui.components.openAppSettings
 fun MainRoute(
     viewModel: MainViewModel,
     onOpenCollections: () -> Unit,
-    onCreateCollection: () -> Unit,
+    onCreateCollection: (WallpaperDestination) -> Unit,
     onOpenSettings: () -> Unit,
     onStartService: () -> Unit,
     onStopService: () -> Unit,
@@ -52,6 +53,7 @@ fun MainRoute(
     // Permission state has no callback; re-check whenever the user comes back from system settings.
     LifecycleResumeEffect(Unit) {
         viewModel.refreshMediaAccess()
+        viewModel.refreshEffectiveMode()
         onPauseOrDispose { }
     }
 
@@ -63,12 +65,9 @@ fun MainRoute(
         snackbarHostState = snackbarHostState,
         onStartClick = onStartService,
         onStopClick = onStopService,
-        onSelectCollectionClick = { viewModel.setPickerSheetOpen(true) },
-        onPickCollection = { id ->
-            viewModel.setActiveCollection(id)
-            viewModel.setPickerSheetOpen(false)
-        },
-        onDismissPicker = { viewModel.setPickerSheetOpen(false) },
+        onChangeCollection = viewModel::openPicker,
+        onPickCollection = viewModel::pickCollection,
+        onDismissPicker = viewModel::closePicker,
         onOpenCollectionsClick = onOpenCollections,
         onCreateCollectionClick = onCreateCollection,
         onSettingsClick = onOpenSettings,

@@ -192,8 +192,8 @@ class WallpaperRepository @Inject constructor(
         dao.setCollectionPinned(collectionId, pinned)
     }
 
-    /** Made active when it is the first collection or [activate] asks for it. Returns `true` only when it is the first. */
-    suspend fun createFolderCollection(name: String, treeUri: String, rule: CropRule, activate: Boolean = false): Boolean {
+    /** Takes both screens when it is the first collection, else the ones [assignTo] names. Returns `true` only when it is the first. */
+    suspend fun createFolderCollection(name: String, treeUri: String, rule: CropRule, assignTo: WallpaperDestination? = null): Boolean {
         wallpaperSources.takePersistedGrant(treeUri)
         try {
             // Scan first so a transient scan failure cannot leave an empty or partial collection
@@ -221,7 +221,7 @@ class WallpaperRepository @Inject constructor(
                     scannedUris.map { MembershipDraft(it, SourceType.FOLDER_DOC) },
                     isManuallyAdded = false
                 )
-                if (activate && !isFirst) dao.assignCollection(collectionId, lock = true, home = true)
+                if (assignTo != null && !isFirst) dao.assignCollection(collectionId, assignTo != WallpaperDestination.HOME, assignTo != WallpaperDestination.LOCK)
                 Log.d(TAG, "Imported ${scannedUris.size} images to collection: $name")
                 isFirst
             }
@@ -234,12 +234,12 @@ class WallpaperRepository @Inject constructor(
         }
     }
 
-    /** Made active when it is the first collection or [activate] asks for it. Returns (is first, import summary). */
+    /** Takes both screens when it is the first collection, else the ones [assignTo] names. Returns (is first, import summary). */
     suspend fun createManualCollection(
         name: String,
         uris: List<String>,
         rule: CropRule,
-        activate: Boolean = false
+        assignTo: WallpaperDestination? = null
     ): Pair<Boolean, PickImportResult> {
         val isFirst = dao.getLockCollection() == null
         val imported = wallpaperSources.acquirePicked(uris)
@@ -259,7 +259,7 @@ class WallpaperRepository @Inject constructor(
         )
 
         linkMemberships(collectionId, imported.files.asDrafts(), isManuallyAdded = false)
-        if (activate && !isFirst) dao.assignCollection(collectionId, lock = true, home = true)
+        if (assignTo != null && !isFirst) dao.assignCollection(collectionId, assignTo != WallpaperDestination.HOME, assignTo != WallpaperDestination.LOCK)
         return isFirst to imported.result
     }
 
@@ -653,8 +653,6 @@ class WallpaperRepository @Inject constructor(
         dao.getCollectionById(collectionId)
 
     suspend fun getLockCollection(): WallpaperCollection? = dao.getLockCollection()
-
-    suspend fun setActiveCollection(collectionId: Long) = assignCollection(collectionId, WallpaperDestination.BOTH)
 
     /**
      * Makes [collectionId] the collection of [screens]. A no-op if it already holds them; syncs folder collections.

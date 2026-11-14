@@ -41,6 +41,11 @@
     <!-- Main screen -->
     <string name="label_app_status">ESTADO DE LA APP</string>
     <string name="label_select_collection">SELECCIONAR COLECCIÓN</string>
+    <string name="label_select_lock_collection">COLECCIÓN DE BLOQUEO</string>
+    <string name="label_select_home_collection">COLECCIÓN DE INICIO</string>
+    <string name="label_same_as_lock_screen">Igual que la de bloqueo</string>
+    <string name="action_same_as_lock_screen">IGUAL QUE LA DE BLOQUEO</string>
+    <string name="cd_bring_strip_forward">Mostrar los fondos de esta pantalla</string>
 
     <!-- Service status labels -->
     <string name="status_label_active">ACTIVO</string>
@@ -219,6 +224,8 @@
     <string name="edit_collection_meta_folder">CARPETA</string>
     <string name="edit_collection_meta_manual">MANUAL</string>
     <string name="edit_collection_meta_active">ACTIVA</string>
+    <string name="edit_collection_meta_lock">PANTALLA DE BLOQUEO</string>
+    <string name="edit_collection_meta_home">PANTALLA DE INICIO</string>
     <plurals name="edit_collection_meta_images">
         <item quantity="one">%1$d IMAGEN</item>
         <item quantity="many">%1$d IMÁGENES</item>
@@ -391,6 +398,8 @@
     <string name="collection_menu_pin">FIJAR</string>
     <string name="collection_menu_unpin">DESFIJAR</string>
     <string name="collection_menu_set_active">PONER COMO ACTIVA</string>
+    <string name="collection_menu_set_lock">PONER EN BLOQUEO</string>
+    <string name="collection_menu_set_home">PONER EN INICIO</string>
     <string name="collection_menu_edit">EDITAR COLECCIÓN</string>
 
     <!-- Delete confirmation overlay -->

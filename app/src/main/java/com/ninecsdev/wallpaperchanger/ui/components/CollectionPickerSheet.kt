@@ -1,5 +1,6 @@
 package com.ninecsdev.wallpaperchanger.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,10 +10,14 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -35,7 +40,13 @@ data class CollectionPickerItem(
     val isPinned: Boolean = false
 )
 
-/** With [onCreateNew] set, a "new collection" tile leads the grid and stands in for the empty state. Both actions run after the slide-out. */
+/** A choice the sheet offers besides its collections. */
+data class CollectionPickerAction(val label: String, val onClick: () -> Unit)
+
+/**
+ * With [onCreateNew] set, a "new collection" tile leads the grid and stands in for the empty state.
+ * [action] sits above the grid. Every click runs after the slide-out.
+ */
 // TODO tests: see vault note tests/Collection Picker Tests.md
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,7 +57,8 @@ fun CollectionPickerSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     sheetState: SheetState = rememberModalBottomSheetState(),
-    onCreateNew: (() -> Unit)? = null
+    onCreateNew: (() -> Unit)? = null,
+    action: CollectionPickerAction? = null
 ) {
     NothingBottomSheet(
         onDismiss = onDismiss,
@@ -58,7 +70,8 @@ fun CollectionPickerSheet(
             title = title,
             items = items,
             onItemClick = { item -> hideThen { onItemClick(item) } },
-            onCreateNew = onCreateNew?.let { create -> { hideThen(create) } }
+            onCreateNew = onCreateNew?.let { create -> { hideThen(create) } },
+            action = action?.let { it.copy(onClick = { hideThen(it.onClick) }) }
         )
     }
 }
@@ -68,7 +81,8 @@ private fun CollectionPickerContent(
     title: String,
     items: List<CollectionPickerItem>,
     onItemClick: (CollectionPickerItem) -> Unit,
-    onCreateNew: (() -> Unit)?
+    onCreateNew: (() -> Unit)?,
+    action: CollectionPickerAction?
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
@@ -77,6 +91,20 @@ private fun CollectionPickerContent(
             color = NothingWhite,
             modifier = Modifier.align(Alignment.CenterHorizontally)
         )
+
+        if (action != null) {
+            OutlinedButton(
+                onClick = action.onClick,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 24.dp, top = 16.dp, end = 24.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, NothingWhite.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = NothingWhite)
+            ) {
+                Text(text = action.label, style = NothingType.actionEmphasis)
+            }
+        }
 
         Spacer(modifier = Modifier.height(16.dp))
 

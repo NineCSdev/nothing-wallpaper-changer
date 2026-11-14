@@ -29,6 +29,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.model.ServiceState
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingSnackbarHost
 import com.ninecsdev.wallpaperchanger.ui.designsystem.safeClick
 import com.ninecsdev.wallpaperchanger.ui.main.components.ActiveCollectionPickerSheet
@@ -46,11 +47,11 @@ fun MainScreen(
     snackbarHostState: SnackbarHostState,
     onStartClick: () -> Unit,
     onStopClick: () -> Unit,
-    onSelectCollectionClick: () -> Unit,
+    onChangeCollection: (WallpaperDestination) -> Unit,
     onPickCollection: (Long) -> Unit,
     onDismissPicker: () -> Unit,
     onOpenCollectionsClick: () -> Unit,
-    onCreateCollectionClick: () -> Unit,
+    onCreateCollectionClick: (WallpaperDestination) -> Unit,
     onSettingsClick: () -> Unit,
     onToggleRevert: (Boolean) -> Unit,
     onSelectDefaultClick: () -> Unit,
@@ -114,9 +115,9 @@ fun MainScreen(
                 Spacer(modifier = Modifier.height(48.dp))
 
                 WallpaperSelectionCard(
-                    activeCollection = uiState.activeCollection,
-                    collectionImages = uiState.collectionImages,
-                    onSelectCollectionClick = onSelectCollectionClick
+                    rows = uiState.collectionRows,
+                    canSplit = uiState.canSplit,
+                    onChangeCollection = onChangeCollection
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -157,15 +158,15 @@ fun MainScreen(
         }
     }
 
-    if (uiState.pickerSheet.isOpen) {
+    uiState.pickerSheet.target?.let { target ->
         ActiveCollectionPickerSheet(
             state = uiState.pickerSheet,
-            activeCollectionId = uiState.activeCollection?.id,
+            target = target,
             onPick = onPickCollection,
             onDismiss = onDismissPicker,
             onCreateCollection = {
                 onDismissPicker()
-                onCreateCollectionClick()
+                onCreateCollectionClick(target)
             }
         )
     }
@@ -184,7 +185,7 @@ fun MainScreenRunningPreview() {
                 ),
                 onStartClick = {},
                 onStopClick = {},
-                onSelectCollectionClick = {},
+                onChangeCollection = {},
                 onPickCollection = {},
                 onDismissPicker = {},
                 onOpenCollectionsClick = {},
@@ -209,12 +210,11 @@ fun MainScreenEmptyPreview() {
                 snackbarHostState = SnackbarHostState(),
                 uiState = MainUiState(
                     serviceState = ServiceState.DisabledNoCollection,
-                    activeCollection = null,
                     mediaAccessLostCount = 2
                 ),
                 onStartClick = {},
                 onStopClick = {},
-                onSelectCollectionClick = {},
+                onChangeCollection = {},
                 onPickCollection = {},
                 onDismissPicker = {},
                 onOpenCollectionsClick = {},

@@ -43,6 +43,11 @@
     <!-- Main screen -->
     <string name="label_app_status">APP STATUS</string>
     <string name="label_select_collection">SELECT COLLECTION</string>
+    <string name="label_select_lock_collection">LOCK SCREEN COLLECTION</string>
+    <string name="label_select_home_collection">HOME SCREEN COLLECTION</string>
+    <string name="label_same_as_lock_screen">Same as lock screen</string>
+    <string name="action_same_as_lock_screen">SAME AS LOCK SCREEN</string>
+    <string name="cd_bring_strip_forward">Show this screen\'s wallpapers</string>
 
     <!-- Service status labels -->
     <string name="status_label_active">ACTIVE</string>
@@ -225,6 +230,8 @@
     <string name="edit_collection_meta_folder">FOLDER</string>
     <string name="edit_collection_meta_manual">MANUAL</string>
     <string name="edit_collection_meta_active">ACTIVE</string>
+    <string name="edit_collection_meta_lock">LOCK SCREEN</string>
+    <string name="edit_collection_meta_home">HOME SCREEN</string>
     <plurals name="edit_collection_meta_images">
         <item quantity="one">%1$d IMAGE</item>
         <item quantity="other">%1$d IMAGES</item>
@@ -390,6 +397,8 @@
     <string name="collection_menu_pin">PIN</string>
     <string name="collection_menu_unpin">UNPIN</string>
     <string name="collection_menu_set_active">SET AS ACTIVE</string>
+    <string name="collection_menu_set_lock">SET FOR LOCK SCREEN</string>
+    <string name="collection_menu_set_home">SET FOR HOME SCREEN</string>
     <string name="collection_menu_edit">EDIT COLLECTION</string>
 
     <!-- Delete confirmation overlay -->

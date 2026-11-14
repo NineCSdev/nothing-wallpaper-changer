@@ -9,6 +9,7 @@ import com.ninecsdev.wallpaperchanger.data.source.PickImportResult
 import com.ninecsdev.wallpaperchanger.data.source.WallpaperSources
 import com.ninecsdev.wallpaperchanger.model.enums.CollectionSortOrder
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
@@ -60,7 +61,8 @@ class CollectionListViewModel @Inject constructor(
     private var pendingFolderUri: Uri? = null
     private var pendingPhotosUris: List<Uri> = emptyList()
 
-    private var activateOnCreate = false
+    private var assignOnCreate: WallpaperDestination? = null
+    private var createOnArrivalFor: WallpaperDestination? = null
     private var createOnArrival = false
     private var createdFromSetup = false
 
@@ -186,7 +188,7 @@ class CollectionListViewModel @Inject constructor(
             operation = "Create folder collection",
             onFailure = { _screenState.update { it.copy(createError = true) } }
         ) {
-            val shouldStartService = repository.createFolderCollection(name, uri.toString(), rule, activateOnCreate)
+            val shouldStartService = repository.createFolderCollection(name, uri.toString(), rule, assignOnCreate)
             pendingFolderUri = null
             onCollectionCreated(shouldStartService)
         }
@@ -198,7 +200,7 @@ class CollectionListViewModel @Inject constructor(
             operation = "Create manual collection",
             onFailure = { _screenState.update { it.copy(createError = true) } }
         ) {
-            val (shouldStartService, importResult) = repository.createManualCollection(name, pendingPhotosUris.map { it.toString() }, rule, activateOnCreate)
+            val (shouldStartService, importResult) = repository.createManualCollection(name, pendingPhotosUris.map { it.toString() }, rule, assignOnCreate)
             pendingPhotosUris = emptyList()
             _notices.tryEmit(importResult)
             onCollectionCreated(shouldStartService)
@@ -274,9 +276,9 @@ class CollectionListViewModel @Inject constructor(
         }
     }
 
-    override fun setActiveCollection(collectionId: Long) {
+    override fun assignCollection(collectionId: Long, screens: WallpaperDestination) {
         viewModelScope.launch {
-            repository.setActiveCollection(collectionId)
+            repository.assignCollection(collectionId, screens)
         }
     }
 
@@ -284,23 +286,25 @@ class CollectionListViewModel @Inject constructor(
         _sortOrder.value = order
     }
 
-    fun requestCreateOnArrival(fromSetup: Boolean = false) {
+    /** [assignTo] names the screens the new collection is for; the setup's first collection takes both anyway. */
+    fun requestCreateOnArrival(fromSetup: Boolean = false, assignTo: WallpaperDestination = WallpaperDestination.BOTH) {
         createOnArrival = true
+        createOnArrivalFor = assignTo
         createdFromSetup = fromSetup
     }
 
     fun takeCreateOnArrival(): Boolean = createOnArrival.also { createOnArrival = false }
 
-    /** Opens the create modal so the collection it creates also becomes the active one. */
-    fun openCreateModalActivating() {
-        activateOnCreate = true
+    /** Opens the create modal so the collection it creates is assigned to the screens the request named. */
+    fun openCreateModalAssigning() {
+        assignOnCreate = createOnArrivalFor
         toggleCreateModal(true)
     }
 
     override fun toggleCreateModal(show: Boolean) {
         if (!show) {
             pendingFolderUri = null
-            activateOnCreate = false
+            assignOnCreate = null
             createdFromSetup = false
         }
         _screenState.update {

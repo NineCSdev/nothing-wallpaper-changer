@@ -2,6 +2,7 @@ package com.ninecsdev.wallpaperchanger.ui.collectionlist
 
 import com.ninecsdev.wallpaperchanger.model.enums.CollectionSortOrder
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 
 /** ViewModel-owned intents only; navigation, launcher and service-lifecycle composites stay as parameters on the screen and route. */
@@ -18,5 +19,5 @@ interface CollectionListActions {
     fun restoreRemovedImages()
 
     fun togglePinned(collectionId: Long)
-    fun setActiveCollection(collectionId: Long)
+    fun assignCollection(collectionId: Long, screens: WallpaperDestination)
 }

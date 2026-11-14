@@ -32,7 +32,7 @@ fun CollectionListRoute(
     LaunchedEffect(Unit) {
         if (!viewModel.takeCreateOnArrival()) return@LaunchedEffect
         delay(750L.milliseconds)
-        viewModel.openCreateModalActivating()
+        viewModel.openCreateModalAssigning()
     }
 
     LaunchedEffect(Unit) {

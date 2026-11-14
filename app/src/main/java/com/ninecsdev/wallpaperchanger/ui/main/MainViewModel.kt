@@ -13,9 +13,14 @@ import com.ninecsdev.wallpaperchanger.data.source.ImageInternalizer
 import com.ninecsdev.wallpaperchanger.logic.delivery.WallpaperDelivery
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereEntry
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereTransition
+import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
+import com.ninecsdev.wallpaperchanger.logic.rotation.resolveSlots
 import com.ninecsdev.wallpaperchanger.model.ServiceState
+import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
 import com.ninecsdev.wallpaperchanger.model.pinnedFirst
 import com.ninecsdev.wallpaperchanger.ui.components.asPreviewStates
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +31,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -44,6 +48,7 @@ class MainViewModel @Inject constructor(
     private val wallpaperDelivery: WallpaperDelivery,
     private val wallpaperSources: WallpaperSources,
     private val atmosphereTransition: AtmosphereTransition,
+    private val wallpaperModeResolver: WallpaperModeResolver,
     startupMaintenance: StartupMaintenance
 ) : ViewModel() {
 
@@ -64,45 +69,75 @@ class MainViewModel @Inject constructor(
         Pair(default, revert)
     }
 
-    // Full active collection (distinct on the whole object) so renames and rule changes on the
-    // active collection reach the main screen.
-    private val activeCollectionFlow = repository.getAllCollections()
-        .map { it.find { coll -> coll.isActive } }
+    /** The lock and the home collection, whole so renames and rule changes reach the main screen. */
+    private data class Assigned(val lock: WallpaperCollection?, val home: WallpaperCollection?)
+
+    private val assignedFlow = repository.getAllCollections()
+        .map { all -> Assigned(all.find { it.isLockCollection }, all.find { it.isHomeCollection }) }
         .distinctUntilChanged()
 
-    // Distinct only on id, used to (re)subscribe the preview flow, which only needs to switch
-    // when the active collection identity changes, not on every metadata edit.
-    private val activeCollectionIdFlow = activeCollectionFlow
-        .distinctUntilChangedBy { it?.id }
+    private data class Card(val rows: List<CollectionRow>, val canSplit: Boolean)
 
+    // Resolved from the same snapshot of the assignments the rows are named from, so the two cannot disagree
+    private val cardFlow: Flow<Card> = combine(
+        assignedFlow,
+        wallpaperModeResolver.effectiveModeFlow,
+        appDataStore.wallpaperDestinationFlow()
+    ) { assigned, mode, destination ->
+        val slots = resolveSlots(mode, destination, assigned.lock?.id, assigned.home?.id)
+        val isSplit = assigned.lock?.id != assigned.home?.id
+        Card(
+            rows = slots.mapNotNull { slot ->
+                val collection = listOfNotNull(assigned.lock, assigned.home).firstOrNull { it.id == slot.collectionId }
+                    ?: return@mapNotNull null
+                val target = when {
+                    slots.size > 1 -> slot.address
+                    // A hidden split survives: the pick is only for the screen in effect
+                    isSplit -> if (slot.screen == WallpaperScreen.HOME) WallpaperDestination.HOME else WallpaperDestination.LOCK
+                    else -> WallpaperDestination.BOTH
+                }
+                CollectionRow(target, collection)
+            },
+            canSplit = mode == WallpaperMode.STATIC && destination == WallpaperDestination.BOTH
+        )
+    }
+
+    // Keyed on the ids alone, so a metadata edit does not resubscribe the image queries
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val collectionImagesFlow: Flow<List<WallpaperImage>> = activeCollectionIdFlow
-        .flatMapLatest { active ->
-            if (active != null) {
-                repository.getImagesForCollection(active.id)
-            } else {
-                flowOf(emptyList())
-            }
+    private val rowImagesFlow: Flow<Map<Long, List<WallpaperImage>>> = cardFlow
+        .map { card -> card.rows.map { it.collection.id } }
+        .distinctUntilChanged()
+        .flatMapLatest { ids ->
+            if (ids.isEmpty()) flowOf(emptyMap())
+            else combine(ids.map { id -> repository.getImagesForCollection(id).map { id to it } }) { it.toMap() }
         }
 
     /** True while an explicit "apply the default now" request is in flight; disables the button. */
     private val isApplyingDefault = MutableStateFlow(false)
 
-    // Active-collection picker sheet: collections + previews only flow while the sheet is open
-    private val _isPickerSheetOpen = MutableStateFlow(false)
+    // Collection picker sheet: collections + previews only flow while the sheet is open
+    private val pickerTarget = MutableStateFlow<WallpaperDestination?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val pickerSheetFlow: Flow<CollectionPickerSheetState> = _isPickerSheetOpen
-        .flatMapLatest { open ->
-            if (!open) {
+    private val pickerSheetFlow: Flow<CollectionPickerSheetState> = pickerTarget
+        .flatMapLatest { target ->
+            if (target == null) {
                 flowOf(CollectionPickerSheetState())
             } else {
                 combine(
                     repository.getAllCollections()
                         .map { it.sortedByDescending { coll -> coll.lastUsedAt }.pinnedFirst() },
-                    repository.observeCollectionPreviews()
-                ) { collections, previews ->
-                    CollectionPickerSheetState(isOpen = true, collections = collections, previewStates = previews.asPreviewStates())
+                    repository.observeCollectionPreviews(),
+                    assignedFlow
+                ) { collections, previews, assigned ->
+                    val isSplit = assigned.lock?.id != assigned.home?.id
+                    CollectionPickerSheetState(
+                        target = target,
+                        collections = collections,
+                        previewStates = previews.asPreviewStates(),
+                        currentCollectionId = if (target == WallpaperDestination.HOME) assigned.home?.id else assigned.lock?.id,
+                        lockCollectionId = assigned.lock?.id.takeIf { target == WallpaperDestination.HOME && isSplit }
+                    )
                 }
             }
         }
@@ -125,14 +160,14 @@ class MainViewModel @Inject constructor(
         combine(
             settingsFlow,
             serviceLifecycle.serviceState.filterNotNull(),
-            activeCollectionFlow,
-            collectionImagesFlow,
+            cardFlow,
+            rowImagesFlow,
             mediaAccessLostFlow
-        ) { (default, revert), serviceState, active, images, mediaAccessLost ->
+        ) { (default, revert), serviceState, card, images, mediaAccessLost ->
             MainUiState(
                 serviceState = serviceState,
-                activeCollection = active,
-                collectionImages = images,
+                collectionRows = card.rows.map { it.copy(images = images[it.collection.id].orEmpty()) },
+                canSplit = card.canSplit,
                 defaultWallpaper = default,
                 revertToDefaultOnStop = revert,
                 mediaAccessLostCount = mediaAccessLost
@@ -169,14 +204,25 @@ class MainViewModel @Inject constructor(
 
     suspend fun enterAtmosphere(): AtmosphereEntry = atmosphereTransition.enterAtmosphere()
 
-    fun setActiveCollection(collectionId: Long) {
-        viewModelScope.launch {
-            repository.setActiveCollection(collectionId)
-        }
+    /** Opens the picker for the screens [target] names. */
+    fun openPicker(target: WallpaperDestination) {
+        pickerTarget.value = target
     }
 
-    fun setPickerSheetOpen(open: Boolean) {
-        _isPickerSheetOpen.value = open
+    fun closePicker() {
+        pickerTarget.value = null
+    }
+
+    /** Assigns [collectionId] to the screens the open picker is for. */
+    fun pickCollection(collectionId: Long) {
+        val target = pickerTarget.value ?: return
+        closePicker()
+        viewModelScope.launch { repository.assignCollection(collectionId, target) }
+    }
+
+    /** The system has no signal for a wallpaper change, so the card's mode is re-read whenever the user returns. */
+    fun refreshEffectiveMode() {
+        viewModelScope.launch { wallpaperModeResolver.isAtmosphereEngineActive() }
     }
 
     /**
