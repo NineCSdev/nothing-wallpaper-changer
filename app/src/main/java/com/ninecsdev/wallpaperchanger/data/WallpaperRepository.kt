@@ -19,6 +19,7 @@ import com.ninecsdev.wallpaperchanger.model.enums.CollectionType
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 import com.ninecsdev.wallpaperchanger.model.enums.SourceType
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.FolderExclusion
 import com.ninecsdev.wallpaperchanger.model.Wallpaper
@@ -121,7 +122,7 @@ class WallpaperRepository @Inject constructor(
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun activeCollectionImagesFlow(): Flow<Pair<WallpaperCollection, List<WallpaperImage>>?> =
-        dao.observeActiveCollection()
+        dao.observeLockCollection()
             .distinctUntilChangedBy(::magazineRebuildKey)
             .flatMapLatest { collection ->
                 if (collection == null) flowOf(null)
@@ -135,7 +136,7 @@ class WallpaperRepository @Inject constructor(
      */
     private fun magazineRebuildKey(collection: WallpaperCollection?) = collection?.id to collection?.defaultCropRule
 
-    fun activeCollectionFlow(): Flow<WallpaperCollection?> = dao.observeActiveCollection()
+    fun activeCollectionFlow(): Flow<WallpaperCollection?> = dao.observeLockCollection()
 
     /** Two aggregate queries rather than two per collection. A collection with no images is absent from the map. */
     // TODO tests: see vault note tests/Collection Picker Tests.md
@@ -185,14 +186,15 @@ class WallpaperRepository @Inject constructor(
 
             // Collection row and images commit together
             return database.withTransaction {
-                val isFirst = dao.getActiveCollection() == null
+                val isFirst = dao.getLockCollection() == null
                 val now = System.currentTimeMillis()
                 val collectionId = dao.insertCollection(
                     WallpaperCollection(
                         name = name,
                         type = CollectionType.FOLDER,
                         rootUriString = treeUri,
-                        isActive = isFirst,
+                        isLockCollection = isFirst,
+                        isHomeCollection = isFirst,
                         defaultCropRule = rule,
                         createdAt = now,
                         lastUsedAt = now
@@ -204,7 +206,7 @@ class WallpaperRepository @Inject constructor(
                     scannedUris.map { MembershipDraft(it, SourceType.FOLDER_DOC) },
                     isManuallyAdded = false
                 )
-                if (activate && !isFirst) dao.setActiveCollection(collectionId)
+                if (activate && !isFirst) dao.assignCollection(collectionId, lock = true, home = true)
                 Log.d(TAG, "Imported ${scannedUris.size} images to collection: $name")
                 isFirst
             }
@@ -224,7 +226,7 @@ class WallpaperRepository @Inject constructor(
         rule: CropRule,
         activate: Boolean = false
     ): Pair<Boolean, PickImportResult> {
-        val isFirst = dao.getActiveCollection() == null
+        val isFirst = dao.getLockCollection() == null
         val imported = wallpaperSources.acquirePicked(uris)
 
         val now = System.currentTimeMillis()
@@ -233,7 +235,8 @@ class WallpaperRepository @Inject constructor(
                 name = name,
                 type = CollectionType.MANUAL,
                 rootUriString = null,
-                isActive = isFirst,
+                isLockCollection = isFirst,
+                isHomeCollection = isFirst,
                 defaultCropRule = rule,
                 createdAt = now,
                 lastUsedAt = now
@@ -241,7 +244,7 @@ class WallpaperRepository @Inject constructor(
         )
 
         linkMemberships(collectionId, imported.files.asDrafts(), isManuallyAdded = false)
-        if (activate && !isFirst) dao.setActiveCollection(collectionId)
+        if (activate && !isFirst) dao.assignCollection(collectionId, lock = true, home = true)
         return isFirst to imported.result
     }
 
@@ -344,7 +347,6 @@ class WallpaperRepository @Inject constructor(
                 name = name,
                 type = CollectionType.MANUAL,
                 rootUriString = null,
-                isActive = false,
                 defaultCropRule = rule,
                 createdAt = now,
                 lastUsedAt = now
@@ -489,7 +491,7 @@ class WallpaperRepository @Inject constructor(
      */
     // TODO tests: see vault note tests/Default Wallpaper Membership Tests.md (per-collection override)
     suspend fun getCollectionDefaultOrGlobal(): WallpaperImage? {
-        val override = dao.getActiveCollection()?.let { dao.getCollectionDefaultWallpaper(it.id) }
+        val override = dao.getLockCollection()?.let { dao.getCollectionDefaultWallpaper(it.id) }
         return override?.takeIf { it.isAvailable } ?: getDefaultWallpaper()
     }
 
@@ -585,6 +587,11 @@ class WallpaperRepository @Inject constructor(
             val collectionIds = snapshot.collections.map { collection ->
                 dao.insertCollection(collection.copy(id = 0, defaultWallpaperId = null))
             }
+            // An archive can name only one screen's collection once the other's was skipped
+            val lock = dao.getLockCollection()
+            val home = dao.getHomeCollection()
+            if (lock == null && home != null) dao.markLockCollection(home.id)
+            if (home == null && lock != null) dao.markHomeCollection(lock.id)
             val fileIds = snapshot.files.map { file -> insertRestoredFile(file) }
 
             val membershipIds = snapshot.memberships.map { membership ->
@@ -632,16 +639,24 @@ class WallpaperRepository @Inject constructor(
     suspend fun getCollectionById(collectionId: Long): WallpaperCollection? =
         dao.getCollectionById(collectionId)
 
-    suspend fun getActiveCollectionOnce(): WallpaperCollection? = dao.getActiveCollection()
+    suspend fun getActiveCollectionOnce(): WallpaperCollection? = dao.getLockCollection()
 
-    /** A no-op if [collectionId] is already active; syncs folder collections. */
-    // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
-    suspend fun setActiveCollection(collectionId: Long) {
-        if (dao.getCollectionById(collectionId)?.isActive == true) return
+    suspend fun setActiveCollection(collectionId: Long) = assignCollection(collectionId, WallpaperDestination.BOTH)
 
-        dao.setActiveCollection(collectionId)
-        val collection = dao.getCollectionById(collectionId)
-        if (collection?.type == CollectionType.FOLDER) {
+    /**
+     * Makes [collectionId] the collection of [screens]. A no-op if it already holds them; syncs folder collections.
+     * With nothing assigned yet it takes both screens, so one is never left without a collection.
+     */
+    // TODO tests: see vault note tests/Rotation Slot Tests.md (assignment invariants)
+    suspend fun assignCollection(collectionId: Long, screens: WallpaperDestination) {
+        val collection = dao.getCollectionById(collectionId) ?: return
+        val unassigned = dao.getLockCollection() == null
+        val lock = unassigned || screens != WallpaperDestination.HOME
+        val home = unassigned || screens != WallpaperDestination.LOCK
+        if ((!lock || collection.isLockCollection) && (!home || collection.isHomeCollection)) return
+
+        dao.assignCollection(collectionId, lock, home)
+        if (collection.type == CollectionType.FOLDER) {
             Log.d(TAG, "Auto-syncing folder collection: ${collection.name}")
             syncCollection(collectionId)
         }
@@ -748,16 +763,26 @@ class WallpaperRepository @Inject constructor(
     }
 
     /**
-     * Deleting the active collection ends the user's standing intent to rotate, so the service is not brought
-     * back on the next boot. Stopping the live service is the caller's to do.
+     * Returns whether nothing is left to rotate. Deleting the only assigned collection ends the user's standing
+     * intent to rotate, so the service is not brought back on the next boot; stopping the live service is the
+     * caller's to do. Deleting one of two hands its screen to the other.
      */
-    suspend fun deleteCollection(collection: WallpaperCollection) {
-        if (collection.isActive) {
-            serviceLifecycle.onIntent(ServiceIntent.ActiveCollectionDeleted)
-        }
+    // TODO tests: see vault note tests/Rotation Slot Tests.md (assignment invariants)
+    suspend fun deleteCollection(collection: WallpaperCollection): Boolean {
+        val endsRotation = database.withTransaction {
+            val current = dao.getCollectionById(collection.id) ?: collection
+            val survivor = when {
+                current.isLockCollection && !current.isHomeCollection -> dao.getHomeCollection()
+                current.isHomeCollection && !current.isLockCollection -> dao.getLockCollection()
+                else -> null
+            }
+            survivor?.let { dao.assignCollection(it.id, lock = true, home = true) }
 
-        // The delete cascades its join rows
-        dao.deleteCollection(collection)
+            // The delete cascades its join rows
+            dao.deleteCollection(collection)
+            current.isActive && survivor == null
+        }
+        if (endsRotation) serviceLifecycle.onIntent(ServiceIntent.ActiveCollectionDeleted)
         gcOrphanFiles()
 
         // Release the folder grant unless another collection built from the same folder still needs it
@@ -766,6 +791,7 @@ class WallpaperRepository @Inject constructor(
         ) {
             wallpaperSources.releasePersistedGrant(collection.rootUriString)
         }
+        return endsRotation
     }
 
     /** Rows go in a transaction first, then the physical cleanup runs. */

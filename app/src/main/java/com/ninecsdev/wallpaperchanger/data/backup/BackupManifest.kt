@@ -54,6 +54,7 @@ data class BackupManifest(
     val settings: BackupSettings = BackupSettings()
 )
 
+/** [isActive] is the lock screen's assignment. [isHomeActive] is absent from archives older than one per screen, where home follows it. */
 @Serializable
 data class BackupCollection(
     val name: String,
@@ -62,6 +63,7 @@ data class BackupCollection(
     val defaultCropRule: String,
     val rotationPolicy: String,
     val isActive: Boolean = false,
+    val isHomeActive: Boolean? = null,
     val isPinned: Boolean = false,
     val appRole: String? = null,
     val createdAt: Long = 0,

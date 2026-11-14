@@ -707,7 +707,7 @@ private fun PreviewEditCollectionCardActive() {
     WallpaperChangerTheme {
         DialogScrim {
             EditCollectionCardContent(
-                collection = previewFolderCollection.copy(isActive = true),
+                collection = previewFolderCollection.copy(isLockCollection = true, isHomeCollection = true),
                 imageCount = 124,
                 isProcessing = false,
                 excludedCount = 0,

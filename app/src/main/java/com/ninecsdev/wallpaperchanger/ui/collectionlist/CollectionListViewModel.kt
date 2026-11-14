@@ -214,11 +214,10 @@ class CollectionListViewModel @Inject constructor(
 
     fun deleteEditingCollection() {
         val collection = editingCollection() ?: return
-        val wasActive = collection.isActive
         viewModelScope.launch {
-            repository.deleteCollection(collection)
+            val endsRotation = repository.deleteCollection(collection)
             closeEditModal()
-            if (wasActive) _serviceCommands.trySend(ServiceCommand.Stop)
+            if (endsRotation) _serviceCommands.trySend(ServiceCommand.Stop)
         }
     }
 

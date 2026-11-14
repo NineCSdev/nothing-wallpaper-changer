@@ -10,7 +10,7 @@ import com.ninecsdev.wallpaperchanger.model.Wallpaper
 import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import com.ninecsdev.wallpaperchanger.model.WallpaperFile
 
-const val DB_SCHEMA_VERSION = 6
+const val DB_SCHEMA_VERSION = 7
 
 @Database(entities = [
     WallpaperCollection::class,
@@ -199,6 +199,15 @@ abstract class AppDatabase : RoomDatabase() {
                 db.execSQL("DROP TABLE collections")
                 db.execSQL("ALTER TABLE collections_new RENAME TO collections")
                 db.execSQL("CREATE INDEX index_collections_defaultWallpaperId ON collections(defaultWallpaperId)")
+            }
+        }
+
+        /** v6 → v7: the single active flag becomes one assignment per screen, both starting on the active collection. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE collections RENAME COLUMN isActive TO isLockCollection")
+                db.execSQL("ALTER TABLE collections ADD COLUMN isHomeCollection INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("UPDATE collections SET isHomeCollection = isLockCollection")
             }
         }
     }

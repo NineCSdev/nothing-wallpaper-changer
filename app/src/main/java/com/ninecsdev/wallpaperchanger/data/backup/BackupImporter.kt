@@ -560,7 +560,8 @@ class BackupImporter @Inject constructor(
     private fun collectionOf(collection: BackupCollection, pickedRoot: String?) = WallpaperCollection(
         name = collection.name,
         type = collection.type.asEnum<CollectionType>() ?: CollectionType.MANUAL,
-        isActive = collection.isActive,
+        isLockCollection = collection.isActive,
+        isHomeCollection = collection.isHomeActive ?: collection.isActive,
         rootUriString = pickedRoot ?: collection.rootUri,
         defaultCropRule = collection.defaultCropRule.asEnum<CropRule>() ?: WallpaperCollection.DEFAULT_CROP_RULE,
         rotationPolicy = CollectionRotationSetting.decode(collection.rotationPolicy),

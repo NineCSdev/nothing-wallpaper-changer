@@ -153,7 +153,7 @@ class ServiceLifecycle @Inject constructor(
         appDataStore.serviceRunningFlow(),
         lifecycleTracker.isAlive,
         powerSaveBlockingFlow,
-        dao.observeActiveCollection().map { it != null }.distinctUntilChanged()
+        dao.observeLockCollection().map { it != null }.distinctUntilChanged()
     ) { raw, persistedRunning, isAlive, powerSaveBlocking, hasActiveCollection ->
         resolve(raw, persistedRunning, isAlive, powerSaveBlocking, hasActiveCollection)
     }.stateIn(scope, SharingStarted.Eagerly, null)

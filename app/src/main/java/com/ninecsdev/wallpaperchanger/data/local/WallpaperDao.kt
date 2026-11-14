@@ -45,11 +45,17 @@ abstract class WallpaperDao {
     @Query("SELECT * FROM collections WHERE id = :collectionId LIMIT 1")
     abstract suspend fun getCollectionById(collectionId: Long): WallpaperCollection?
 
-    @Query("SELECT * FROM collections WHERE isActive = 1 LIMIT 1")
-    abstract suspend fun getActiveCollection(): WallpaperCollection?
+    @Query("SELECT * FROM collections WHERE isLockCollection = 1 LIMIT 1")
+    abstract suspend fun getLockCollection(): WallpaperCollection?
 
-    @Query("SELECT * FROM collections WHERE isActive = 1 LIMIT 1")
-    abstract fun observeActiveCollection(): Flow<WallpaperCollection?>
+    @Query("SELECT * FROM collections WHERE isLockCollection = 1 LIMIT 1")
+    abstract fun observeLockCollection(): Flow<WallpaperCollection?>
+
+    @Query("SELECT * FROM collections WHERE isHomeCollection = 1 LIMIT 1")
+    abstract suspend fun getHomeCollection(): WallpaperCollection?
+
+    @Query("SELECT * FROM collections WHERE isHomeCollection = 1 LIMIT 1")
+    abstract fun observeHomeCollection(): Flow<WallpaperCollection?>
 
     /** Two collections built from the same folder share one persisted grant, which may only be released when this reaches zero. */
     @Query("SELECT COUNT(*) FROM collections WHERE rootUri = :rootUri")
@@ -74,12 +80,18 @@ abstract class WallpaperDao {
         newPolicy: CollectionRotationSetting
     )
 
-    /** Zeroing the change time lets the newly active collection pass the rotation gate on the next lock. */
+    /** Zeroing the change time lets the newly assigned collection pass the rotation gate on the next trigger. */
     // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
     @Transaction
-    open suspend fun setActiveCollection(collectionId: Long) {
-        resetActiveCollection()
-        markCollectionActive(collectionId)
+    open suspend fun assignCollection(collectionId: Long, lock: Boolean, home: Boolean) {
+        if (lock) {
+            clearLockCollection()
+            markLockCollection(collectionId)
+        }
+        if (home) {
+            clearHomeCollection()
+            markHomeCollection(collectionId)
+        }
         updateLastUsed(collectionId)
         updateLastWallpaperChangeAt(collectionId, 0L)
     }
@@ -93,11 +105,17 @@ abstract class WallpaperDao {
     @Delete
     abstract suspend fun deleteCollection(collection: WallpaperCollection)
 
-    @Query("UPDATE collections SET isActive = 0")
-    abstract suspend fun resetActiveCollection()
+    @Query("UPDATE collections SET isLockCollection = 0")
+    protected abstract suspend fun clearLockCollection()
 
-    @Query("UPDATE collections SET isActive = 1 WHERE id = :collectionId")
-    abstract suspend fun markCollectionActive(collectionId: Long)
+    @Query("UPDATE collections SET isLockCollection = 1 WHERE id = :collectionId")
+    abstract suspend fun markLockCollection(collectionId: Long)
+
+    @Query("UPDATE collections SET isHomeCollection = 0")
+    protected abstract suspend fun clearHomeCollection()
+
+    @Query("UPDATE collections SET isHomeCollection = 1 WHERE id = :collectionId")
+    abstract suspend fun markHomeCollection(collectionId: Long)
 
     @Query("UPDATE collections SET lastUsedAt = :timestamp WHERE id = :collectionId")
     abstract suspend fun updateLastUsed(collectionId: Long, timestamp: Long = System.currentTimeMillis())
