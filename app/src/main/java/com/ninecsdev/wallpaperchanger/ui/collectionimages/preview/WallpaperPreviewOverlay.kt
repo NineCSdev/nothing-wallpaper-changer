@@ -96,7 +96,7 @@ internal fun WallpaperPreviewOverlay(
     onToggleFavorite: (WallpaperImage) -> Unit = {},
     onToggleDefault: (WallpaperImage) -> Unit = {},
     onDismiss: () -> Unit,
-    onEdit: (WallpaperImage) -> Unit = {},
+    onEdit: (WallpaperImage, entryFraming: EditParams?) -> Unit = { _, _ -> },
     onPageChanged: (WallpaperImage) -> Unit = {},
     loadSourceDetails: suspend (WallpaperImage) -> SourceDetails = { SourceDetails() }
 ) {
@@ -191,6 +191,19 @@ internal fun WallpaperPreviewOverlay(
         // FIT already shows the whole photo, so framing by it changes nothing on screen
         val uneditedFraming = cropRule.takeIf { framedByRule && it != CropRule.FIT }
 
+        val context = LocalContext.current
+        val canvasAspect = remember {
+            val (width, height) = Bitmaps.getWallpaperCanvasSize(context)
+            width.toFloat() / height
+        }
+        // The editor opens on what this page shows; null leaves it on the whole photo
+        fun entryFraming(wallpaper: WallpaperImage): EditParams? {
+            if (wallpaper.editParams != null) return null
+            val rule = uneditedFraming ?: return null
+            val aspect = knownAspectRatios[wallpaper.id] ?: return null
+            return CropPlacement.editParams(rule, aspect, canvasAspect)
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -251,7 +264,7 @@ internal fun WallpaperPreviewOverlay(
                 onClose = { closeSheetOr { zoomState.requestLeave() } },
                 onToggleFramedByRule = onToggleFramedByRule,
                 onToggleFavorite = onToggleFavorite,
-                onEdit = onEdit,
+                onEdit = { wallpaper -> onEdit(wallpaper, entryFraming(wallpaper)) },
                 onToggleDefault = onToggleDefault,
                 modifier = Modifier.matchParentSize()
             )
@@ -384,11 +397,12 @@ private fun UneditedPreviewImage(
         onSuccess = { state ->
             val resolved = state.intrinsicAspectRatio()
             if (resolved != null) {
+                // Recorded exactly: the editor's entry framing is computed from it
+                knownAspectRatios[wallpaper.id] = resolved
                 val current = imageAspect
                 // The seeded ratio can be a rounding pixel off; don't retarget an in-flight morph over <1%
                 if (current == null || abs(resolved - current) > current * 0.01f) {
                     imageAspect = resolved
-                    knownAspectRatios[wallpaper.id] = resolved
                 }
             }
         },

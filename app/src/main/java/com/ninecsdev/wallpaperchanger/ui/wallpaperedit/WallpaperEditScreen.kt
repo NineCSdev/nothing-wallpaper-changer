@@ -90,7 +90,7 @@ fun WallpaperEditScreen(
     // Coerced into the editor's bounds so a legacy/corrupt persisted value can't produce a bad first frame (e.g. zoom 0)
     LaunchedEffect(wallpaper) {
         wallpaper?.let { wp ->
-            val saved = wp.editParams ?: EditParams(zoom = 1f, offsetX = 0f, offsetY = 0f)
+            val saved = wp.editParams ?: uiState.entryFraming ?: EditParams(zoom = 1f, offsetX = 0f, offsetY = 0f)
             zoom = coerceZoom(saved.zoom)
             offsetX = coerceOffset(saved.offsetX)
             offsetY = coerceOffset(saved.offsetY)

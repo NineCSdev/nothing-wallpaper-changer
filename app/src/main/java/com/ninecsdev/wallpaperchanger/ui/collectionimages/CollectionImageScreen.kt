@@ -165,7 +165,7 @@ fun CollectionImageScreen(
     snackbarHostState: SnackbarHostState,
     onBackClick: () -> Unit,
     onAddWallpapers: () -> Unit,
-    onEditWallpaper: (WallpaperImage) -> Unit,
+    onEditWallpaper: (WallpaperImage, entryFraming: EditParams?) -> Unit,
     onRelinkConfirm: () -> Unit
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -423,7 +423,7 @@ fun CollectionImageScreen(
                         hasSingleSelection = uiState.selectedWallpaper != null,
                         isSelectedDefault = uiState.isSelectionTheDefault,
                         onFavoriteClick = actions::toggleFavoriteSelected,
-                        onEditClick = { uiState.selectedWallpaper?.let(onEditWallpaper) },
+                        onEditClick = { uiState.selectedWallpaper?.let { onEditWallpaper(it, null) } },
                         onDeleteClick = { showDeleteConfirmation = true },
                         onCopyClick = { actions.requestTransfer(TransferMode.COPY) },
                         onMoveClick = { actions.requestTransfer(TransferMode.MOVE) },
@@ -717,7 +717,7 @@ fun CollectionImageScreenPreview() {
             snackbarHostState = SnackbarHostState(),
             onBackClick = {},
             onAddWallpapers = {},
-            onEditWallpaper = {},
+            onEditWallpaper = { _, _ -> },
             onRelinkConfirm = {}
         )
     }
@@ -747,7 +747,7 @@ fun CollectionImageScreenSelectionPreview() {
             snackbarHostState = SnackbarHostState(),
             onBackClick = {},
             onAddWallpapers = {},
-            onEditWallpaper = {},
+            onEditWallpaper = { _, _ -> },
             onRelinkConfirm = {}
         )
     }
@@ -767,7 +767,7 @@ fun CollectionImageScreenEmptyPreview() {
             snackbarHostState = SnackbarHostState(),
             onBackClick = {},
             onAddWallpapers = {},
-            onEditWallpaper = {},
+            onEditWallpaper = { _, _ -> },
             onRelinkConfirm = {}
         )
     }

@@ -13,6 +13,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ninecsdev.wallpaperchanger.R
+import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.components.transferSummaryText
 import com.ninecsdev.wallpaperchanger.ui.components.rememberMediaAccessGatedAction
@@ -21,7 +22,7 @@ import com.ninecsdev.wallpaperchanger.ui.components.importSummaryText
 @Composable
 fun CollectionImageRoute(
     onBack: () -> Unit,
-    onEditWallpaper: (WallpaperImage) -> Unit
+    onEditWallpaper: (WallpaperImage, entryFraming: EditParams?) -> Unit
 ) {
     val viewModel: CollectionImageViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()

@@ -5,6 +5,9 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
+import com.ninecsdev.wallpaperchanger.model.EditParams
+import com.ninecsdev.wallpaperchanger.ui.components.coerceOffset
+import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.components.coerceZoom
 import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.components.matchesEditParams
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -28,7 +31,18 @@ class WallpaperEditViewModel @Inject constructor(
 
     private val wallpaperId: Long = checkNotNull(savedStateHandle["wallpaperId"])
 
-    private val _uiState = MutableStateFlow(WallpaperEditUiState())
+    // Coerced once here so the screen's baseline and the no-op check in save() compare the same values
+    private val entryFraming: EditParams? = savedStateHandle.get<Float>("entryZoom")
+        ?.takeIf { it > 0f }
+        ?.let { zoom ->
+            EditParams(
+                zoom = coerceZoom(zoom),
+                offsetX = coerceOffset(savedStateHandle["entryOffsetX"] ?: 0f),
+                offsetY = coerceOffset(savedStateHandle["entryOffsetY"] ?: 0f)
+            )
+        }
+
+    private val _uiState = MutableStateFlow(WallpaperEditUiState(entryFraming = entryFraming))
     val uiState: StateFlow<WallpaperEditUiState> = _uiState.asStateFlow()
 
     init {
@@ -47,7 +61,7 @@ class WallpaperEditViewModel @Inject constructor(
     fun save(zoom: Float, offsetX: Float, offsetY: Float) {
         val wp = _uiState.value.wallpaper ?: return
 
-        if (matchesEditParams(wp.editParams, zoom, offsetX, offsetY)) {
+        if (matchesEditParams(wp.editParams ?: entryFraming, zoom, offsetX, offsetY)) {
             _uiState.update { it.copy(shouldExit = true, saveError = false) }
             return
         }

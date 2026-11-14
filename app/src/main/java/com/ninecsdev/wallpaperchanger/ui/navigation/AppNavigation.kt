@@ -28,6 +28,7 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
+import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.ui.ServiceCommand
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.CollectionImageRoute
 import com.ninecsdev.wallpaperchanger.ui.collectionlist.CollectionListRoute
@@ -181,8 +182,8 @@ fun AppNavigation(
         ) {
             CollectionImageRoute(
                 onBack = popBack,
-                onEditWallpaper = { wallpaper ->
-                    navController.navigate(Route.wallpaperEdit(wallpaper.id))
+                onEditWallpaper = { wallpaper, entryFraming ->
+                    navController.navigate(Route.wallpaperEdit(wallpaper.id, entryFraming))
                 }
             )
         }
@@ -190,7 +191,11 @@ fun AppNavigation(
         composable(
             route = Route.WALLPAPER_EDIT,
             arguments = listOf(
-                navArgument("wallpaperId") { type = NavType.LongType }
+                navArgument("wallpaperId") { type = NavType.LongType },
+                // A zoom of 0 is no entry framing: every real zoom is at least 1
+                navArgument("entryZoom") { type = NavType.FloatType; defaultValue = 0f },
+                navArgument("entryOffsetX") { type = NavType.FloatType; defaultValue = 0f },
+                navArgument("entryOffsetY") { type = NavType.FloatType; defaultValue = 0f }
             )
         ) {
             WallpaperEditRoute(onBack = popBack)
@@ -273,13 +278,16 @@ object Route {
     const val MAIN = "main"
     const val COLLECTIONS = "collections"
     const val COLLECTION_IMAGES = "collection_images/{collectionId}"
-    const val WALLPAPER_EDIT = "wallpaper_edit/{wallpaperId}"
+    const val WALLPAPER_EDIT = "wallpaper_edit/{wallpaperId}?entryZoom={entryZoom}&entryOffsetX={entryOffsetX}&entryOffsetY={entryOffsetY}"
     const val SETTINGS = "settings"
     const val BACKUP = "backup"
 
     /** Builds the route for a specific collection's image screen. */
     fun collectionImages(collectionId: Long) = "collection_images/$collectionId"
 
-    /** Builds the route for editing a specific wallpaper. */
-    fun wallpaperEdit(wallpaperId: Long) = "wallpaper_edit/$wallpaperId"
+    /** Builds the route for editing a specific wallpaper; [entryFraming] is where an unedited one opens. */
+    fun wallpaperEdit(wallpaperId: Long, entryFraming: EditParams? = null) =
+        if (entryFraming == null) "wallpaper_edit/$wallpaperId"
+        else "wallpaper_edit/$wallpaperId?entryZoom=${entryFraming.zoom}" +
+            "&entryOffsetX=${entryFraming.offsetX}&entryOffsetY=${entryFraming.offsetY}"
 }
