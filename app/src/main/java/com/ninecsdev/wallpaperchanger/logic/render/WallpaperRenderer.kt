@@ -76,6 +76,16 @@ class WallpaperRenderer @Inject constructor(
     }
 
     /**
+     * Names what a render of [wallpaper] depends on (image, edit, crop rule, zoom fix), so two renders can be
+     * compared without decoding anything. The part before the first `|` names the image.
+     */
+    suspend fun renderKey(wallpaper: WallpaperImage, cropRule: CropRule): String {
+        val edit = wallpaper.editParams
+        val editKey = if (edit == null) "none" else "${edit.zoom},${edit.offsetX},${edit.offsetY}"
+        return "${wallpaper.id}|$editKey|$cropRule|${appDataStore.getWallpaperZoomFix().name}"
+    }
+
+    /**
      * The caller owns the bitmap and must recycle it. Returns pixels rather than a file because
      * callers need them for `setBitmap`.
      */

@@ -6,6 +6,7 @@ import android.util.Log
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
+import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
 import com.ninecsdev.wallpaperchanger.logic.rotation.Magazine
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -41,7 +42,8 @@ class AtmosphereTransition @Inject constructor(
     private val atmosphereExit: AtmosphereExit,
     private val sourceProvisioner: AtmosphereSourceProvisioner,
     private val atmosphereDelivery: AtmosphereDelivery,
-    private val magazine: Magazine
+    private val magazine: Magazine,
+    private val renderer: WallpaperRenderer
 ) {
     private companion object {
         const val TAG = "AtmosphereTransition"
@@ -135,11 +137,7 @@ class AtmosphereTransition @Inject constructor(
         val wallpaperId = wallpaperRecordStore.snapshot().liveAtmosphereWallpaperId ?: return "none$KEY_SEPARATOR$zoomFix"
 
         val wallpaper = repository.getWallpaperById(wallpaperId) ?: return "missing:$wallpaperId$KEY_SEPARATOR$zoomFix"
-        val cropRule = repository.cropRuleFor(wallpaper)
-        val edit = wallpaper.editParams
-        val editKey = if (edit == null) "none" else "${edit.zoom},${edit.offsetX},${edit.offsetY}"
-
-        return "$wallpaperId$KEY_SEPARATOR$editKey|$cropRule|$zoomFix"
+        return renderer.renderKey(wallpaper, repository.cropRuleFor(wallpaper))
     }
 
     private fun String.namesSameImageAs(other: String): Boolean = substringBefore(KEY_SEPARATOR) == other.substringBefore(KEY_SEPARATOR)

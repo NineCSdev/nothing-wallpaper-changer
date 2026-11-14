@@ -127,7 +127,7 @@ class Magazine @Inject constructor(
             shuffle.cropRule = collection.defaultCropRule
             Log.d(TAG, "Magazine loaded for $screen: ${shuffle.images.size} items.")
 
-            refillLocked(screen, shuffle)
+            refillLocked(screen, shuffle, reuse = false)
             shuffle.loadedCollectionId.value = collection.id
         }
     }
@@ -137,13 +137,13 @@ class Magazine @Inject constructor(
      * never deleted, so the user's curation survives and [WallpaperRepository.reprobeUnavailableFiles] can restore it.
      */
     suspend fun refillDiskBuffer(screen: WallpaperScreen): Boolean = mutex.withLock {
-        refillLocked(screen, shuffles.getValue(screen))
+        refillLocked(screen, shuffles.getValue(screen), reuse = true)
     }
 
     /** Re-prepares every screen that has a magazine, for a change in how a buffer must be framed. */
     suspend fun refillDiskBuffers() = mutex.withLock {
         shuffles.forEach { (screen, shuffle) ->
-            if (shuffle.images.isNotEmpty()) refillLocked(screen, shuffle)
+            if (shuffle.images.isNotEmpty()) refillLocked(screen, shuffle, reuse = false)
         }
     }
 
@@ -163,7 +163,8 @@ class Magazine @Inject constructor(
         block()
     }
 
-    private suspend fun refillLocked(screen: WallpaperScreen, shuffle: Shuffle): Boolean {
+    /** [reuse] is for the refill that follows a rotation; a reload or a framing change always renders afresh. */
+    private suspend fun refillLocked(screen: WallpaperScreen, shuffle: Shuffle, reuse: Boolean): Boolean {
         val images = shuffle.images
         val maxAttempts = images.size
         if (maxAttempts == 0) return forgetPreparedAndFail(screen)
@@ -179,7 +180,7 @@ class Magazine @Inject constructor(
             }
             val nextImage = images[shuffle.pointer]
 
-            when (val result = wallpaperBuffer.prepareNextWallpaper(screen, nextImage, shuffle.cropRule)) {
+            when (val result = wallpaperBuffer.prepareNextWallpaper(screen, nextImage, shuffle.cropRule, reuse)) {
                 is BufferPreparationResult.Success -> return true
                 is BufferPreparationResult.Failure -> {
                     if (result.definitive) {

@@ -141,13 +141,28 @@ class WallpaperDelivery @Inject constructor(
         warnIfDesiringAtmosphere("applyBufferWallpaper")
         val destination = slot.address
         try {
-            val bufferedId = wallpaperRecordStore.snapshot().of(slot.screen).bufferedWallpaperId
+            val manager = WallpaperManager.getInstance(appContext)
+            val record = wallpaperRecordStore.snapshot()
+            val buffered = record.of(slot.screen)
+            val bufferedId = buffered.bufferedWallpaperId
+
+            // A one-image collection prepares the render it last applied. While nobody has written
+            // those screens since, it is on them already: shown, with nothing to write.
+            val alreadyApplied = buffered.bufferedRenderKey != null && destination.screens.all { screen ->
+                val applied = record.of(screen)
+                applied.appliedRenderKey == buffered.bufferedRenderKey && applied.appliedPlatformId == manager.getWallpaperId(screen.flag)
+            }
+            if (alreadyApplied) {
+                Log.i(TAG, "The prepared image is already on $destination; nothing to write.")
+                return@withContext DeliveryOutcome.SHOWN
+            }
+
             val prepared = wallpaperBuffer.openPrepared(slot.screen) ?: return@withContext DeliveryOutcome.FAILED
 
             // The platform write and our record of it are one step
             withContext(NonCancellable) {
                 prepared.use { stream ->
-                    WallpaperManager.getInstance(appContext).setStream(
+                    manager.setStream(
                         stream,
                         null,
                         true,
@@ -155,7 +170,12 @@ class WallpaperDelivery @Inject constructor(
                     )
                 }
 
-                wallpaperRecordStore.setAppliedWallpaperId(destination.screens, bufferedId)
+                wallpaperRecordStore.setAppliedWallpaperId(
+                    screens = destination.screens,
+                    wallpaperId = bufferedId,
+                    renderKey = buffered.bufferedRenderKey,
+                    platformIds = destination.screens.associateWith { manager.getWallpaperId(it.flag) }
+                )
             }
 
             Log.i(TAG, "Wallpaper applied successfully from the prepared image to $destination.")
@@ -165,6 +185,9 @@ class WallpaperDelivery @Inject constructor(
             DeliveryOutcome.FAILED
         }
     }
+
+    private val WallpaperScreen.flag: Int
+        get() = if (this == WallpaperScreen.LOCK) WallpaperManager.FLAG_LOCK else WallpaperManager.FLAG_SYSTEM
 
     private fun WallpaperDestination.toFlags(): Int = when (this) {
         WallpaperDestination.LOCK -> WallpaperManager.FLAG_LOCK

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
@@ -22,8 +23,11 @@ private val KEY_ATMOSPHERE_RENDER_KEY = stringPreferencesKey("atmosphere_render_
 /** The lock screen keeps the names the record had when it described a single wallpaper. */
 private class ScreenKeys(prefix: String) {
     val applied = longPreferencesKey("${prefix}applied_wallpaper_id")
+    val appliedRenderKey = stringPreferencesKey("${prefix}applied_render_key")
+    val appliedPlatformId = intPreferencesKey("${prefix}applied_platform_id")
     val bufferedWallpaper = longPreferencesKey("${prefix}buffered_wallpaper_id")
     val bufferedCollection = longPreferencesKey("${prefix}buffered_collection_id")
+    val bufferedRenderKey = stringPreferencesKey("${prefix}buffered_render_key")
 }
 
 private val SCREEN_KEYS = mapOf(
@@ -35,10 +39,16 @@ private val SCREEN_KEYS = mapOf(
 data class ScreenRecord(
     /** The membership whose image is on this screen as the static wallpaper. */
     val appliedWallpaperId: Long? = null,
+    /** The render inputs of the buffer that was applied; null when the image did not come from one. */
+    val appliedRenderKey: String? = null,
+    /** The system's id for the wallpaper our write left on this screen, which any later write by anyone changes. */
+    val appliedPlatformId: Int? = null,
     /** The membership prepared and waiting to be applied next. */
     val bufferedWallpaperId: Long? = null,
     /** The collection [bufferedWallpaperId] was drawn from (to spot a stale buffer). */
-    val bufferedCollectionId: Long? = null
+    val bufferedCollectionId: Long? = null,
+    /** The render inputs the static buffer was produced from; null for a staged atmosphere delivery. */
+    val bufferedRenderKey: String? = null
 )
 
 /**
@@ -82,11 +92,12 @@ class WallpaperRecordStore @Inject constructor(
     suspend fun snapshot(): WallpaperRecord = record.first()
 
     /** Written together so the buffer and the collection it came from cannot diverge. */
-    suspend fun setBufferedWallpaper(screen: WallpaperScreen, wallpaperId: Long?, collectionId: Long?) {
+    suspend fun setBufferedWallpaper(screen: WallpaperScreen, wallpaperId: Long?, collectionId: Long?, renderKey: String? = null) {
         val keys = SCREEN_KEYS.getValue(screen)
         dataStore.edit { prefs ->
             prefs.setOrClear(keys.bufferedWallpaper, wallpaperId)
             prefs.setOrClear(keys.bufferedCollection, collectionId)
+            prefs.setOrClear(keys.bufferedRenderKey, renderKey)
         }
     }
 
@@ -96,10 +107,23 @@ class WallpaperRecordStore @Inject constructor(
     suspend fun setAtmosphereRenderKey(renderKey: String?) =
         edit(KEY_ATMOSPHERE_RENDER_KEY, renderKey)
 
-    /** For the screens one write reached. Null records "nothing of ours". */
-    suspend fun setAppliedWallpaperId(screens: Set<WallpaperScreen>, wallpaperId: Long?) {
+    /**
+     * For the screens one write reached. Null records "nothing of ours". [renderKey] and [platformIds]
+     * describe a buffer's write; without them the screens read as holding no buffer of ours.
+     */
+    suspend fun setAppliedWallpaperId(
+        screens: Set<WallpaperScreen>,
+        wallpaperId: Long?,
+        renderKey: String? = null,
+        platformIds: Map<WallpaperScreen, Int> = emptyMap()
+    ) {
         dataStore.edit { prefs ->
-            screens.forEach { prefs.setOrClear(SCREEN_KEYS.getValue(it).applied, wallpaperId) }
+            screens.forEach { screen ->
+                val keys = SCREEN_KEYS.getValue(screen)
+                prefs.setOrClear(keys.applied, wallpaperId)
+                prefs.setOrClear(keys.appliedRenderKey, renderKey)
+                prefs.setOrClear(keys.appliedPlatformId, platformIds[screen])
+            }
         }
     }
 
@@ -109,8 +133,11 @@ class WallpaperRecordStore @Inject constructor(
             prefs.remove(KEY_ATMOSPHERE_RENDER_KEY)
             SCREEN_KEYS.values.forEach { keys ->
                 prefs.remove(keys.applied)
+                prefs.remove(keys.appliedRenderKey)
+                prefs.remove(keys.appliedPlatformId)
                 prefs.remove(keys.bufferedWallpaper)
                 prefs.remove(keys.bufferedCollection)
+                prefs.remove(keys.bufferedRenderKey)
             }
         }
     }
@@ -119,8 +146,11 @@ class WallpaperRecordStore @Inject constructor(
         val keys = SCREEN_KEYS.getValue(screen)
         return ScreenRecord(
             appliedWallpaperId = this[keys.applied],
+            appliedRenderKey = this[keys.appliedRenderKey],
+            appliedPlatformId = this[keys.appliedPlatformId],
             bufferedWallpaperId = this[keys.bufferedWallpaper],
-            bufferedCollectionId = this[keys.bufferedCollection]
+            bufferedCollectionId = this[keys.bufferedCollection],
+            bufferedRenderKey = this[keys.bufferedRenderKey]
         )
     }
 

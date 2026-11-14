@@ -86,16 +86,24 @@ class WallpaperBuffer @Inject constructor(
         ByteArrayInputStream(staged.imageBytes)
     }
 
-    /** Prepares [screen]'s next wallpaper for whichever mode is currently effective. */
+    /**
+     * Prepares [screen]'s next wallpaper for whichever mode is currently effective. [reuse] keeps a static
+     * buffer that already holds this very render, which is what a one-image collection asks for every rotation.
+     */
     // TODO tests: see vault note tests/Atmosphere Delivery Tests.md (zoom-fix gating by effective mode)
-    suspend fun prepareNextWallpaper(screen: WallpaperScreen, wallpaper: WallpaperImage, cropRule: CropRule): BufferPreparationResult {
+    suspend fun prepareNextWallpaper(
+        screen: WallpaperScreen,
+        wallpaper: WallpaperImage,
+        cropRule: CropRule,
+        reuse: Boolean = false
+    ): BufferPreparationResult {
         return try {
             when (modeResolver.effectiveMode()) {
                 WallpaperMode.ATMOSPHERE ->
                     if (screen == WallpaperScreen.LOCK) stageAtmosphereDelivery(wallpaper, cropRule)
                     // The engine owns both screens, so the home screen has no rotation to prepare for
                     else BufferPreparationResult.Failure(definitive = false)
-                WallpaperMode.STATIC -> writeStaticBuffer(screen, wallpaper, cropRule)
+                WallpaperMode.STATIC -> writeStaticBuffer(screen, wallpaper, cropRule, reuse)
             }
         } catch (e: CancellationException) {
             // Not a preparation failure: the caller is being torn down
@@ -136,13 +144,19 @@ class WallpaperBuffer @Inject constructor(
     private suspend fun writeStaticBuffer(
         screen: WallpaperScreen,
         wallpaper: WallpaperImage,
-        cropRule: CropRule
+        cropRule: CropRule,
+        reuse: Boolean
     ): BufferPreparationResult {
+        val renderKey = renderer.renderKey(wallpaper, cropRule)
+        if (reuse && getBufferFile(screen).exists() && wallpaperRecordStore.snapshot().of(screen).bufferedRenderKey == renderKey) {
+            return BufferPreparationResult.Success
+        }
+
         val rendered = renderer.renderStatic(wallpaper, cropRule) ?: return BufferPreparationResult.Failure(definitive = false)
         try {
             if (screen == WallpaperScreen.LOCK) AtmosphereSource.clearPending(appContext.filesDir)
             writeBuffer(screen, rendered, cropRule)
-            wallpaperRecordStore.setBufferedWallpaper(screen, wallpaper.id, wallpaper.collectionId)
+            wallpaperRecordStore.setBufferedWallpaper(screen, wallpaper.id, wallpaper.collectionId, renderKey)
         } finally {
             rendered.recycle()
         }
