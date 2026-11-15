@@ -24,6 +24,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.data.backup.BackupExportState
+import com.ninecsdev.wallpaperchanger.data.backup.FolderPrompt
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
@@ -40,7 +41,7 @@ fun BackupScreen(
     onBack: () -> Unit,
     onExport: () -> Unit,
     onChooseArchive: () -> Unit,
-    onPickFolder: () -> Unit,
+    onPickFolder: (FolderPrompt) -> Unit,
     onStartService: () -> Unit,
     onFinishImport: () -> Unit
 ) {

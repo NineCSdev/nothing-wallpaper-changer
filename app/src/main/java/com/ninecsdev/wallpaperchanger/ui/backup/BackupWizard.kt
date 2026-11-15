@@ -42,7 +42,7 @@ internal fun BackupWizard(
     step: BackupImportStep,
     actions: BackupImportActions,
     onChooseArchive: () -> Unit,
-    onPickFolder: () -> Unit,
+    onPickFolder: (FolderPrompt) -> Unit,
     onStartService: () -> Unit,
     onFinish: () -> Unit
 ) {
@@ -100,7 +100,7 @@ private fun ReviewStep(plan: BackupImportPlan, onConfirm: () -> Unit, onChooseAr
 @Composable
 private fun FolderStep(
     step: BackupImportStep.Folder,
-    onPickFolder: () -> Unit,
+    onPickFolder: (FolderPrompt) -> Unit,
     onSkip: () -> Unit
 ) {
     Meta(stringResource(R.string.backup_import_step_folder, 2, 3, step.index, step.total))
@@ -122,7 +122,7 @@ private fun FolderStep(
     SafeToLeave()
     NothingButton(
         text = stringResource(R.string.backup_import_folder_pick),
-        onClick = onPickFolder
+        onClick = { onPickFolder(step.prompt) }
     )
     NothingButton(
         text = stringResource(R.string.backup_import_folder_skip),

@@ -13,8 +13,8 @@ import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.data.backup.BackupFormat
 import com.ninecsdev.wallpaperchanger.ui.components.CreateDocumentInDownloads
 import com.ninecsdev.wallpaperchanger.ui.components.OpenDocumentInDownloads
-import com.ninecsdev.wallpaperchanger.ui.components.PICTURES_URI
 import com.ninecsdev.wallpaperchanger.ui.components.mediaAccessPermissions
+import com.ninecsdev.wallpaperchanger.ui.components.restoredFolderPickerStart
 import java.time.LocalDate
 
 /**
@@ -80,7 +80,9 @@ fun BackupRoute(
         onExport = { exportLauncher.launch(exportFileName) },
         // The extension is ours, so no provider will filter on a type for it
         onChooseArchive = { archiveLauncher.launch(arrayOf("*/*")) },
-        onPickFolder = { folderLauncher.launch(PICTURES_URI) },
+        onPickFolder = { prompt ->
+            folderLauncher.launch(restoredFolderPickerStart(prompt.rootUri, prompt.name))
+        },
         onStartService = onStartService,
         // A finished restore so it hands the user back to the app
         onFinishImport = {
