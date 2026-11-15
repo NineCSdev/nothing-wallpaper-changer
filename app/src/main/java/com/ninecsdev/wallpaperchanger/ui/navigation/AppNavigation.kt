@@ -7,7 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -19,9 +20,9 @@ import com.ninecsdev.wallpaperchanger.ui.setup.SetupRoute
 import com.ninecsdev.wallpaperchanger.ui.setup.SetupViewModel
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -38,6 +39,7 @@ import com.ninecsdev.wallpaperchanger.ui.main.MainViewModel
 import com.ninecsdev.wallpaperchanger.ui.backup.BackupRoute
 import com.ninecsdev.wallpaperchanger.ui.settings.SettingsRoute
 import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.WallpaperEditRoute
+import kotlin.math.abs
 
 @Composable
 fun AppNavigation(
@@ -55,6 +57,13 @@ fun AppNavigation(
     val popBack: () -> Unit = {
         if (navController.previousBackStackEntry != null) {
             navController.popBackStack()
+        }
+    }
+    // A second swipe or tap while the screen is still sliding in must not stack another copy.
+    // Checked here rather than with launchSingleTop, which swaps the entry and cuts the slide short
+    val openCollections: () -> Unit = {
+        if (navController.currentDestination?.route != Route.COLLECTIONS) {
+            navController.navigate(Route.COLLECTIONS)
         }
     }
     val leaveSetup: () -> Unit = {
@@ -107,7 +116,7 @@ fun AppNavigation(
                 onAddWallpapers = {
                     leaveSetup()
                     collectionListViewModel.requestCreateOnArrival(fromSetup = true)
-                    navController.navigate(Route.COLLECTIONS)
+                    openCollections()
                 },
                 onRestoreBackup = { navController.navigate(Route.BACKUP) }
             )
@@ -123,18 +132,16 @@ fun AppNavigation(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .edgeSwipe(
-                        edgePredicate = { offset, size -> offset.x > size.width * 0.70f },
-                        swipePredicate = { dragAmount -> dragAmount < -50f },
-                        onSwipe = { navController.navigate(Route.COLLECTIONS) }
-                    )
+                    .navSwipe(direction = -1f, beforeChildren = false) {
+                        openCollections()
+                    }
             ) {
                 MainRoute(
                     viewModel = mainViewModel,
-                    onOpenCollections = { navController.navigate(Route.COLLECTIONS) },
+                    onOpenCollections = { openCollections() },
                     onCreateCollection = { target ->
                         collectionListViewModel.requestCreateOnArrival(assignTo = target)
-                        navController.navigate(Route.COLLECTIONS)
+                        openCollections()
                     },
                     onOpenSettings = { navController.navigate(Route.SETTINGS) },
                     onStartService = onStartClick,
@@ -155,11 +162,7 @@ fun AppNavigation(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .edgeSwipe(
-                        edgePredicate = { offset, size -> offset.x < size.width * 0.70f },
-                        swipePredicate = { dragAmount -> dragAmount > 50f },
-                        onSwipe = popBack
-                    )
+                    .navSwipe(direction = 1f, beforeChildren = true, onSwipe = popBack)
             ) {
                 CollectionListRoute(
                     viewModel = collectionListViewModel,
@@ -230,26 +233,40 @@ fun AppNavigation(
     }
 }
 
-private fun Modifier.edgeSwipe(
-    edgePredicate: (Offset, IntSize) -> Boolean,
-    swipePredicate: (Float) -> Boolean,
+/** How far past touch slop a swipe travels before it navigates. */
+private val SwipeTravel = 24.dp
+
+/** Navigates as soon as a drag towards [direction] (-1 left, +1 right) has traveled enough.
+ *
+ * [beforeChildren] claims a mostly-horizontal drag ahead of the content.
+ */
+private fun Modifier.navSwipe(
+    direction: Float,
+    beforeChildren: Boolean,
     onSwipe: () -> Unit
 ): Modifier = pointerInput(Unit) {
-    var totalDrag = 0f
-    var isEdgeSwipe = false
-    detectHorizontalDragGestures(
-        onDragStart = { offset ->
-            isEdgeSwipe = edgePredicate(offset, size)
-            totalDrag = 0f
-        },
-        onHorizontalDrag = { _, dragAmount ->
-            if (isEdgeSwipe) totalDrag += dragAmount
-        },
-        onDragEnd = {
-            if (isEdgeSwipe && swipePredicate(totalDrag)) onSwipe()
-            isEdgeSwipe = false
+    val pass = if (beforeChildren) PointerEventPass.Initial else PointerEventPass.Main
+    val slop = viewConfiguration.touchSlop
+    val travel = slop + SwipeTravel.toPx()
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false, pass = pass)
+        var claimed = false
+        while (true) {
+            val change = awaitPointerEvent(pass).changes.firstOrNull { it.id == down.id } ?: break
+            if (!change.pressed || (!beforeChildren && change.isConsumed)) break
+            val drag = change.position - down.position
+            if (!claimed) {
+                if (drag.getDistance() < slop) continue
+                if (abs(drag.x) <= abs(drag.y) || drag.x * direction < 0f) break
+                claimed = true
+            }
+            change.consume()
+            if (drag.x * direction >= travel) {
+                onSwipe()
+                break
+            }
         }
-    )
+    }
 }
 
 private object NavigationTransitions {
