@@ -37,7 +37,7 @@ import com.ninecsdev.wallpaperchanger.ui.main.components.DefaultWallpaperCard
 import com.ninecsdev.wallpaperchanger.ui.main.components.MediaAccessBanner
 import com.ninecsdev.wallpaperchanger.ui.main.components.ServiceControlButtons
 import com.ninecsdev.wallpaperchanger.ui.main.components.ServiceStatusHeader
-import com.ninecsdev.wallpaperchanger.ui.main.components.WallpaperSelectionCard
+import com.ninecsdev.wallpaperchanger.ui.main.components.ActiveCollectionCard
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 
@@ -114,7 +114,7 @@ fun MainScreen(
 
                 Spacer(modifier = Modifier.height(48.dp))
 
-                WallpaperSelectionCard(
+                ActiveCollectionCard(
                     rows = uiState.collectionRows,
                     canSplit = uiState.canSplit,
                     onChangeCollection = onChangeCollection
@@ -132,7 +132,7 @@ fun MainScreen(
                     onApplyDefaultClick = onApplyDefaultClick
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
                 if (uiState.mediaAccessLostCount > 0) {
                     MediaAccessBanner(

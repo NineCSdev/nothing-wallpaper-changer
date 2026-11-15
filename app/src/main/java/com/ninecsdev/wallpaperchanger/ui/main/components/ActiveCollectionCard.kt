@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -33,7 +36,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -60,9 +68,14 @@ import kotlin.math.roundToInt
 private val TileWidth = 81.dp
 private val TileHeight = 108.dp
 
-/** How far the strip behind sits below the one in front, and how much of that is clear space between them. */
+/** How far the strip behind sits below the one in front. */
 private val BackStripDrop = 28.dp
-private val BackStripGap = 8.dp
+private val TileCorner = 4.dp
+private val TileShape = RoundedCornerShape(TileCorner)
+
+/** Black rim drawn outside each tile, keeping it apart from the strip behind. The strip's padding makes room for it. */
+private val TileOutline = 2.dp
+private val StripPadding = 20.dp - TileOutline
 private const val BACK_ALPHA = 0.4f
 
 /** Share of the screen width one tile occupies; feeds Coil's decode sizing. */
@@ -75,7 +88,7 @@ private const val PLACEHOLDER_TILE_COUNT = 4
  * one in front and the other showing below it. [canSplit] offers the home screen its own collection.
  */
 @Composable
-internal fun WallpaperSelectionCard(
+internal fun ActiveCollectionCard(
     rows: List<CollectionRow>,
     canSplit: Boolean,
     onChangeCollection: (WallpaperDestination) -> Unit
@@ -130,7 +143,7 @@ private fun SingleContent(
 
     NothingCardDivider()
 
-    Box(modifier = Modifier.padding(20.dp)) {
+    Box(modifier = Modifier.padding(StripPadding)) {
         ImageStrip(collectionId = row?.collection?.id, images = row?.images.orEmpty())
     }
 
@@ -138,6 +151,7 @@ private fun SingleContent(
         NothingCardDivider()
 
         ScreenRow(
+            icon = WallpaperDestination.HOME.icon,
             label = stringResource(R.string.settings_destination_home),
             name = stringResource(R.string.label_same_as_lock_screen),
             isEmphasized = false,
@@ -156,6 +170,7 @@ private fun SplitContent(
 
     rows.forEach { row ->
         ScreenRow(
+            icon = row.target.icon,
             label = stringResource(row.target.labelRes),
             name = row.collection.resolveDisplayName(context).uppercase(),
             isEmphasized = row.target == frontTarget,
@@ -169,8 +184,8 @@ private fun SplitContent(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(20.dp)
-            .height(TileHeight + BackStripDrop)
+            .padding(StripPadding)
+            .height(TileHeight + TileOutline * 2 + BackStripDrop)
     ) {
         rows.forEach { row ->
             StripLayer(
@@ -196,9 +211,6 @@ private fun StripLayer(
             .zIndex(front)
             .offset { IntOffset(0, ((1f - front) * BackStripDrop.toPx()).roundToInt()) }
             .fillMaxWidth()
-            // Opaque and taller than the tiles, so the strip behind only shows below the gap
-            .background(NothingBlack)
-            .padding(bottom = if (isFront) BackStripGap else 0.dp)
             .graphicsLayer { alpha = BACK_ALPHA + (1f - BACK_ALPHA) * front }
     ) {
         ImageStrip(collectionId = row.collection.id, images = row.images, scrollable = isFront)
@@ -219,6 +231,7 @@ private fun StripLayer(
 /** A screen and the collection it rotates. [onSelect], when given, makes the name a way to choose this screen's strip. */
 @Composable
 private fun ScreenRow(
+    icon: ImageVector,
     label: String,
     name: String,
     isEmphasized: Boolean,
@@ -238,13 +251,13 @@ private fun ScreenRow(
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = label,
-                style = NothingType.rowLabel,
-                color = NothingWhite.copy(alpha = 0.45f),
-                modifier = Modifier.width(72.dp),
-                maxLines = 1
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                modifier = Modifier.size(20.dp),
+                tint = NothingWhite.copy(alpha = if (isEmphasized) 1f else 0.6f)
             )
+            Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = name,
                 style = if (isEmphasized) NothingType.rowTitle else NothingType.metaLabel,
@@ -280,6 +293,7 @@ private fun ImageStrip(
     LazyRow(
         state = listState,
         modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(TileOutline),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         userScrollEnabled = scrollable
@@ -297,9 +311,23 @@ private fun ImageStrip(
 private val WallpaperDestination.labelRes: Int
     get() = if (this == WallpaperDestination.HOME) R.string.settings_destination_home else R.string.settings_destination_lock
 
+private val WallpaperDestination.icon: ImageVector
+    get() = if (this == WallpaperDestination.HOME) Icons.Outlined.Home else Icons.Outlined.Lock
+
+/** Opaque behind the tile and [TileOutline] past its edges, so the strip behind shows around a tile but never through it. */
+private fun Modifier.tileBacking() = drawBehind {
+    val rim = TileOutline.toPx()
+    drawRoundRect(
+        color = NothingBlack,
+        topLeft = Offset(-rim, -rim),
+        size = Size(size.width + rim * 2, size.height + rim * 2),
+        cornerRadius = CornerRadius(TileCorner.toPx() + rim)
+    )
+}
+
 @Composable
 private fun WallpaperTile(image: WallpaperImage) {
-    Box(modifier = Modifier.size(width = TileWidth, height = TileHeight)) {
+    Box(modifier = Modifier.size(width = TileWidth, height = TileHeight).tileBacking()) {
         WallpaperThumbnail(
             wallpaper = image,
             modifier = Modifier.fillMaxSize(),
@@ -324,9 +352,10 @@ private fun PlaceholderTile() {
     Box(
         modifier = Modifier
             .size(width = TileWidth, height = TileHeight)
-            .clip(RoundedCornerShape(4.dp))
+            .tileBacking()
+            .clip(TileShape)
             .background(NothingWhite.copy(alpha = 0.05f))
-            .border(1.dp, NothingWhite.copy(alpha = 0.05f), RoundedCornerShape(4.dp))
+            .border(1.dp, NothingWhite.copy(alpha = 0.05f), TileShape)
     )
 }
 
@@ -341,7 +370,7 @@ private fun previewRow(name: String, target: WallpaperDestination, id: Long) = C
 private fun PreviewSelectionCardSingle() {
     WallpaperChangerTheme {
         Box(Modifier.padding(16.dp)) {
-            WallpaperSelectionCard(
+            ActiveCollectionCard(
                 rows = listOf(previewRow("Amoled Collection", WallpaperDestination.BOTH, 1L)),
                 canSplit = true,
                 onChangeCollection = {}
@@ -350,12 +379,12 @@ private fun PreviewSelectionCardSingle() {
     }
 }
 
-@Preview(name = "Selection: one per screen", showBackground = true, backgroundColor = 0xFF000000)
+@Preview(name = "Selection: one per screen", showBackground = true, locale= "es",backgroundColor = 0xFF000000)
 @Composable
 private fun PreviewSelectionCardSplit() {
     WallpaperChangerTheme {
         Box(Modifier.padding(16.dp)) {
-            WallpaperSelectionCard(
+            ActiveCollectionCard(
                 rows = listOf(
                     previewRow("Amoled Collection", WallpaperDestination.LOCK, 1L),
                     previewRow("Nature", WallpaperDestination.HOME, 2L)

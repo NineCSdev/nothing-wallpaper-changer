@@ -8,7 +8,7 @@
     <string name="notification_channel_name">ESTADO DEL SERVICIO</string>
     <string name="notification_initializing">Inicializando…</string>
     <string name="notification_cycling">Rotando: %1$s</string>
-    <string name="notification_cycling_per_screen">Bloqueo: %1$s · Inicio: %2$s</string>
+    <string name="notification_cycling_per_screen">Bloqueo: %1$s, Inicio: %2$s</string>
     <string name="notification_active_collection_fallback">Activo</string>
     <string name="notification_paused_power_save">Pausado (Ahorro de batería)</string>
     <string name="notification_paused_dnd">Pausado (No molestar)</string>
@@ -225,8 +225,8 @@
     <string name="edit_collection_meta_folder">CARPETA</string>
     <string name="edit_collection_meta_manual">MANUAL</string>
     <string name="edit_collection_meta_active">ACTIVA</string>
-    <string name="edit_collection_meta_lock">PANTALLA DE BLOQUEO</string>
-    <string name="edit_collection_meta_home">PANTALLA DE INICIO</string>
+    <string name="edit_collection_meta_lock">PANTALLA BLOQUEO</string>
+    <string name="edit_collection_meta_home">PANTALLA INICIO</string>
     <plurals name="edit_collection_meta_images">
         <item quantity="one">%1$d IMAGEN</item>
         <item quantity="many">%1$d IMÁGENES</item>

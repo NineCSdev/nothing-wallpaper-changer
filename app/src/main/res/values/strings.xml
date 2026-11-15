@@ -10,7 +10,7 @@
     <string name="notification_channel_name">Wallpaper Service Status</string>
     <string name="notification_initializing">Initializing…</string>
     <string name="notification_cycling">Cycling: %1$s</string>
-    <string name="notification_cycling_per_screen">Lock: %1$s · Home: %2$s</string>
+    <string name="notification_cycling_per_screen">Lock: %1$s, Home: %2$s</string>
     <string name="notification_active_collection_fallback">Active</string>
     <string name="notification_paused_power_save">Paused (Power Save)</string>
     <string name="notification_paused_dnd">Paused (Do Not Disturb)</string>
