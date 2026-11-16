@@ -18,6 +18,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -59,6 +60,7 @@ fun SettingsScreen(
     onBackClick: () -> Unit,
     onRequestMediaAccess: () -> Unit,
     onSetAtmosphere: () -> Unit,
+    onSplitCollections: () -> Unit,
     onOpenBackup: () -> Unit,
     onSaveDiagnostics: () -> Unit
 ) {
@@ -155,14 +157,34 @@ fun SettingsScreen(
                         onSetAtmosphere = onSetAtmosphere
                     )
 
+                    // Turning it on only asks for the pick; the switch follows once the screens differ
+                    SettingsToggleRow(
+                        title = stringResource(R.string.settings_collection_per_screen_title),
+                        subtitle = stringResource(
+                            if (uiState.isCollectionPerScreenEnabled) R.string.settings_collection_per_screen_subtitle
+                            else R.string.settings_collection_per_screen_subtitle_atmosphere
+                        ),
+                        checked = uiState.hasCollectionPerScreen,
+                        onCheckedChange = { checked ->
+                            if (checked) onSplitCollections() else actions.mergeScreenCollections()
+                        },
+                        modifier = Modifier.alpha(if (uiState.isCollectionPerScreenEnabled) 1f else 0.4f),
+                        enabled = uiState.isCollectionPerScreenEnabled,
+                        infoDialogTitle = stringResource(R.string.settings_collection_per_screen_dialog_title),
+                        infoDialogBody = stringResource(R.string.settings_collection_per_screen_dialog_body)
+                    )
+
                     SettingsSegmentedSelector(
                         title = stringResource(R.string.settings_destination_title),
                         subtitle = stringResource(
-                            if (uiState.isDestinationEnabled) R.string.settings_destination_subtitle
-                            else R.string.settings_destination_subtitle_atmosphere
+                            when {
+                                uiState.wallpaperMode == WallpaperMode.ATMOSPHERE -> R.string.settings_destination_subtitle_atmosphere
+                                uiState.hasCollectionPerScreen -> R.string.settings_destination_subtitle_per_screen
+                                else -> R.string.settings_destination_subtitle
+                            }
                         ),
                         options = WallpaperDestination.entries,
-                        selected = uiState.wallpaperDestination,
+                        selected = uiState.shownDestination,
                         onOptionChange = actions::setWallpaperDestination,
                         optionLabel = { destination ->
                             when (destination) {
@@ -173,7 +195,6 @@ fun SettingsScreen(
                         },
                         infoDialogTitle = stringResource(R.string.settings_destination_dialog_title),
                         infoDialogBody = stringResource(R.string.settings_destination_dialog_body),
-                        // Destination only governs static delivery; greyed while atmosphere is desired.
                         enabled = uiState.isDestinationEnabled
                     )
 
@@ -277,6 +298,7 @@ fun SettingsScreenPreview() {
             onBackClick = {},
             onRequestMediaAccess = {},
             onSetAtmosphere = {},
+            onSplitCollections = {},
             onOpenBackup = {},
             onSaveDiagnostics = {}
         )
@@ -291,6 +313,7 @@ private object PreviewSettingsActions : SettingsActions {
     override fun setSkipOnDnd(skip: Boolean) {}
     override fun setWallpaperDestination(destination: WallpaperDestination) {}
     override fun setWallpaperMode(mode: WallpaperMode) {}
+    override fun mergeScreenCollections() {}
     override fun setWallpaperZoomFix(zoomFix: WallpaperZoomFix) {}
     override fun setCompressionQualityHigh(quality: Int) {}
     override fun setCompressionQualityLow(quality: Int) {}

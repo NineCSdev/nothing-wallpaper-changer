@@ -32,12 +32,12 @@ class RotationSlotTest {
 
     @Test
     fun `a lock-only destination rotates the lock collection alone`() {
-        assertEquals(listOf(RotationSlot(LOCK, a)), resolveSlots(STATIC, LOCK, a, b))
+        assertEquals(listOf(RotationSlot(LOCK, a)), resolveSlots(STATIC, LOCK, a, a))
     }
 
     @Test
     fun `a home-only destination rotates the home collection alone`() {
-        assertEquals(listOf(RotationSlot(HOME, b)), resolveSlots(STATIC, HOME, a, b))
+        assertEquals(listOf(RotationSlot(HOME, b)), resolveSlots(STATIC, HOME, b, b))
     }
 
     @Test
@@ -46,8 +46,10 @@ class RotationSlotTest {
     }
 
     @Test
-    fun `different collections on both screens are two slots`() {
-        assertEquals(listOf(RotationSlot(LOCK, a), RotationSlot(HOME, b)), resolveSlots(STATIC, BOTH, a, b))
+    fun `different collections are two slots whatever the destination`() {
+        for (destination in WallpaperDestination.entries) {
+            assertEquals(listOf(RotationSlot(LOCK, a), RotationSlot(HOME, b)), resolveSlots(STATIC, destination, a, b))
+        }
     }
 
     // --- Invariants across the table ---

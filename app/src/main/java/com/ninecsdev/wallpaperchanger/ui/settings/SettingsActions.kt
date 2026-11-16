@@ -16,6 +16,7 @@ interface SettingsActions {
     fun setSkipOnDnd(skip: Boolean)
     fun setWallpaperDestination(destination: WallpaperDestination)
     fun setWallpaperMode(mode: WallpaperMode)
+    fun mergeScreenCollections()
     fun setWallpaperZoomFix(zoomFix: WallpaperZoomFix)
     fun setCompressionQualityHigh(quality: Int)
     fun setCompressionQualityLow(quality: Int)

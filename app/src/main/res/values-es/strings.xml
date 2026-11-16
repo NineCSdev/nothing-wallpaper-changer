@@ -44,7 +44,6 @@
     <string name="label_select_collection">SELECCIONAR COLECCIÓN</string>
     <string name="label_select_lock_collection">COLECCIÓN DE BLOQUEO</string>
     <string name="label_select_home_collection">COLECCIÓN DE INICIO</string>
-    <string name="label_same_as_lock_screen">Igual que la de bloqueo</string>
     <string name="action_same_as_lock_screen">IGUAL QUE LA DE BLOQUEO</string>
     <string name="cd_bring_strip_forward">Mostrar los fondos de esta pantalla</string>
 
@@ -105,6 +104,17 @@
         \n\nUna rutina de descanso programada también cuenta, porque activa No molestar.
         El modo Concentración no: Android pausa las apps que elijas sin silenciar el teléfono.
     </string>
+    <string name="settings_collection_per_screen_title">COLECCIÓN POR PANTALLA</string>
+    <string name="settings_collection_per_screen_subtitle">Elige una colección distinta para cada pantalla</string>
+    <string name="settings_collection_per_screen_subtitle_atmosphere">Atmosphere usa la colección de la pantalla de bloqueo</string>
+    <string name="settings_collection_per_screen_dialog_title">Colección por pantalla</string>
+    <string name="settings_collection_per_screen_dialog_body">
+        Rota una colección diferente en la pantalla de inicio y de bloqueo.
+        Al activarlo se pregunta qué colección recibe la otra pantalla. Después, cambia cualquiera de las dos desde la pantalla principal.
+        \n\nEl efecto Atmosphere usa la colección de la pantalla de bloqueo sin tener en cuenta este ajuste.
+    </string>
+
+    <string name="settings_destination_subtitle_per_screen">Una colección por pantalla siempre abarca ambas pantallas</string>
     <string name="settings_destination_title">DESTINO DEL FONDO DE PANTALLA</string>
     <string name="settings_destination_subtitle">Aplicar a pantalla de bloqueo, pantalla de inicio o ambas</string>
     <string name="settings_destination_subtitle_atmosphere">Atmosphere siempre abarca ambas pantallas</string>

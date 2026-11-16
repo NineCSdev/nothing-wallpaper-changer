@@ -46,7 +46,6 @@
     <string name="label_select_collection">SELECT COLLECTION</string>
     <string name="label_select_lock_collection">LOCK SCREEN COLLECTION</string>
     <string name="label_select_home_collection">HOME SCREEN COLLECTION</string>
-    <string name="label_same_as_lock_screen">Same as lock screen</string>
     <string name="action_same_as_lock_screen">SAME AS LOCK SCREEN</string>
     <string name="cd_bring_strip_forward">Show this screen\'s wallpapers</string>
 
@@ -107,6 +106,17 @@
         \n\nA scheduled Bedtime or sleep routine counts too, because it turns Do Not Disturb on.
         Focus mode does not: Android pauses your chosen apps without silencing the phone.
     </string>
+        <string name="settings_collection_per_screen_title">PER-SCREEN COLLECTION</string>
+    <string name="settings_collection_per_screen_subtitle">Choose a different collection for each screen</string>
+    <string name="settings_collection_per_screen_subtitle_atmosphere">Atmosphere effect uses the lock screen collection</string>
+    <string name="settings_collection_per_screen_dialog_title">Per-screen collection</string>
+    <string name="settings_collection_per_screen_dialog_body">
+        Rotates a different collection for homescreen and lockscreen.
+        Turning it on asks which collection the other screen gets. After that, change either one from the main screen.
+        \n\nAtmosphere effect uses the lock screen collection regardless of this setting.
+    </string>
+
+    <string name="settings_destination_subtitle_per_screen">Per-screen collection always covers both screens</string>
     <string name="settings_destination_title">WALLPAPER DESTINATION</string>
     <string name="settings_destination_subtitle">Apply to your lock screen, home screen or both</string>
     <!-- Shown in place of the subtitle above while the selector is greyed out, so the reason is on

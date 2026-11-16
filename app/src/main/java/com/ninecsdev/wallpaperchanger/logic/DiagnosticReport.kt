@@ -10,6 +10,7 @@ import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
+import com.ninecsdev.wallpaperchanger.logic.rotation.effectiveDestination
 import com.ninecsdev.wallpaperchanger.data.source.WallpaperSources
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
@@ -73,6 +74,8 @@ class DiagnosticReport @Inject constructor(
             wallpaperSources.hasMediaAccess() -> "full"
             else -> "none"
         }
+        val destination = appDataStore.getWallpaperDestination()
+
 
         return buildString {
             appendLine("NWall diagnostics")
@@ -82,7 +85,7 @@ class DiagnosticReport @Inject constructor(
             appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), build ${Build.DISPLAY}")
             appendLine("Service: ${serviceLifecycle.serviceState.value ?: "unresolved"}")
             appendLine("Wallpaper mode: desired ${appDataStore.getWallpaperMode()}, effective ${wallpaperModeResolver.effectiveMode()}")
-            appendLine("Destination: ${appDataStore.getWallpaperDestination()}")
+            appendLine("Destination: set $destination, effective ${effectiveDestination(destination, lock?.id, home?.id)}")
             appendLine("Zoom fix: ${appDataStore.getWallpaperZoomFix()}")
             appendLine("Rotation: ${appDataStore.getRotationPolicy()}")
             appendLine("Battery saver policy: ${appDataStore.getBatterySaverPolicy()}, skip on DND: ${appDataStore.getSkipOnDnd()}")
@@ -90,7 +93,7 @@ class DiagnosticReport @Inject constructor(
             appendLine("Background restricted: ${activity.isBackgroundRestricted}")
             appendLine("Notifications enabled: ${NotificationManagerCompat.from(appContext).areNotificationsEnabled()}")
             appendLine("Media access: $mediaAccess")
-            // Named per screen whenever they differ, in effect or not; mode and destination above say which
+            // Named per screen whenever they differ; in effective atmosphere only the lock collection rotates
             if (lock?.id == home?.id) {
                 appendLine("Active collection: ${describe(lock)}")
             } else {

@@ -209,7 +209,12 @@ fun AppNavigation(
         ) {
             SettingsRoute(
                 onBack = popBack,
-                onOpenBackup = { navController.navigate(Route.BACKUP) }
+                onOpenBackup = { navController.navigate(Route.BACKUP) },
+                // The pick is made on Main, where the card then shows both collections
+                onSplitCollections = {
+                    mainViewModel.openSplitPicker()
+                    navController.popBackStack(Route.MAIN, inclusive = false)
+                }
             )
         }
 

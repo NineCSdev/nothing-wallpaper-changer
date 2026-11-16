@@ -76,36 +76,31 @@ class MainViewModel @Inject constructor(
         .map { all -> Assigned(all.find { it.isLockCollection }, all.find { it.isHomeCollection }) }
         .distinctUntilChanged()
 
-    private data class Card(val rows: List<CollectionRow>, val canSplit: Boolean)
-
     // Resolved from the same snapshot of the assignments the rows are named from, so the two cannot disagree
-    private val cardFlow: Flow<Card> = combine(
+    private val rowsFlow: Flow<List<CollectionRow>> = combine(
         assignedFlow,
         wallpaperModeResolver.effectiveModeFlow,
         appDataStore.wallpaperDestinationFlow()
     ) { assigned, mode, destination ->
         val slots = resolveSlots(mode, destination, assigned.lock?.id, assigned.home?.id)
         val isSplit = assigned.lock?.id != assigned.home?.id
-        Card(
-            rows = slots.mapNotNull { slot ->
-                val collection = listOfNotNull(assigned.lock, assigned.home).firstOrNull { it.id == slot.collectionId }
-                    ?: return@mapNotNull null
-                val target = when {
-                    slots.size > 1 -> slot.address
-                    // A hidden split survives: the pick is only for the screen in effect
-                    isSplit -> if (slot.screen == WallpaperScreen.HOME) WallpaperDestination.HOME else WallpaperDestination.LOCK
-                    else -> WallpaperDestination.BOTH
-                }
-                CollectionRow(target, collection)
-            },
-            canSplit = mode == WallpaperMode.STATIC && destination == WallpaperDestination.BOTH
-        )
+        slots.mapNotNull { slot ->
+            val collection = listOfNotNull(assigned.lock, assigned.home).firstOrNull { it.id == slot.collectionId }
+                ?: return@mapNotNull null
+            val target = when {
+                slots.size > 1 -> slot.address
+                // A hidden split survives: the pick is only for the screen in effect
+                isSplit -> if (slot.screen == WallpaperScreen.HOME) WallpaperDestination.HOME else WallpaperDestination.LOCK
+                else -> WallpaperDestination.BOTH
+            }
+            CollectionRow(target, collection)
+        }
     }
 
     // Keyed on the ids alone, so a metadata edit does not resubscribe the image queries
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val rowImagesFlow: Flow<Map<Long, List<WallpaperImage>>> = cardFlow
-        .map { card -> card.rows.map { it.collection.id } }
+    private val rowImagesFlow: Flow<Map<Long, List<WallpaperImage>>> = rowsFlow
+        .map { rows -> rows.map { it.collection.id } }
         .distinctUntilChanged()
         .flatMapLatest { ids ->
             if (ids.isEmpty()) flowOf(emptyMap())
@@ -160,14 +155,13 @@ class MainViewModel @Inject constructor(
         combine(
             settingsFlow,
             serviceLifecycle.serviceState.filterNotNull(),
-            cardFlow,
+            rowsFlow,
             rowImagesFlow,
             mediaAccessLostFlow
-        ) { (default, revert), serviceState, card, images, mediaAccessLost ->
+        ) { (default, revert), serviceState, rows, images, mediaAccessLost ->
             MainUiState(
                 serviceState = serviceState,
-                collectionRows = card.rows.map { it.copy(images = images[it.collection.id].orEmpty()) },
-                canSplit = card.canSplit,
+                collectionRows = rows.map { it.copy(images = images[it.collection.id].orEmpty()) },
                 defaultWallpaper = default,
                 revertToDefaultOnStop = revert,
                 mediaAccessLostCount = mediaAccessLost
@@ -207,6 +201,14 @@ class MainViewModel @Inject constructor(
     /** Opens the picker for the screens [target] names. */
     fun openPicker(target: WallpaperDestination) {
         pickerTarget.value = target
+    }
+
+    /** Opens the picker that gives the screens a collection each: for the home screen, unless that is the only one rotating. */
+    fun openSplitPicker() {
+        viewModelScope.launch {
+            val homeOnly = appDataStore.getWallpaperDestination() == WallpaperDestination.HOME
+            pickerTarget.value = if (homeOnly) WallpaperDestination.LOCK else WallpaperDestination.HOME
+        }
     }
 
     fun closePicker() {

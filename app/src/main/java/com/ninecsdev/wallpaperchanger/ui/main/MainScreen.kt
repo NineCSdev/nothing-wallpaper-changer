@@ -116,7 +116,6 @@ fun MainScreen(
 
                 ActiveCollectionCard(
                     rows = uiState.collectionRows,
-                    canSplit = uiState.canSplit,
                     onChangeCollection = onChangeCollection
                 )
 

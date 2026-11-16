@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
 @Composable
 fun SettingsRoute(
     onBack: () -> Unit,
-    onOpenBackup: () -> Unit
+    onOpenBackup: () -> Unit,
+    onSplitCollections: () -> Unit
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -117,6 +118,7 @@ fun SettingsRoute(
             else mediaAccessLauncher.launch(mediaAccessPermissions())
         },
         onSetAtmosphere = enterAtmosphere,
+        onSplitCollections = onSplitCollections,
         onOpenBackup = onOpenBackup,
         onSaveDiagnostics = { diagnosticsLauncher.launch(DiagnosticReport.suggestedFileName()) }
     )

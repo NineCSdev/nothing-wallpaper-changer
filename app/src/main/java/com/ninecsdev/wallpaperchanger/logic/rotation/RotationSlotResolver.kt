@@ -13,10 +13,19 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
+/** The screens that rotate in static delivery: a different collection per screen covers both, whatever the setting says. */
+internal fun effectiveDestination(
+    destination: WallpaperDestination,
+    lockCollectionId: Long?,
+    homeCollectionId: Long?
+): WallpaperDestination {
+    val isSplit = lockCollectionId != null && homeCollectionId != null && lockCollectionId != homeCollectionId
+    return if (isSplit) WallpaperDestination.BOTH else destination
+}
+
 /**
- * The slots in effect. A different collection per screen only takes effect while delivery is static
- * and the destination is both screens; otherwise the one screen in effect rotates alone, and the
- * engine, which shows the photo on the lock screen, draws from the lock collection.
+ * The slots in effect. A different collection per screen takes effect whenever delivery is static;
+ * the engine, which shows the photo on the lock screen, draws from the lock collection alone.
  */
 internal fun resolveSlots(
     effectiveMode: WallpaperMode,
@@ -29,7 +38,7 @@ internal fun resolveSlots(
 
     if (effectiveMode == WallpaperMode.ATMOSPHERE) return listOf(RotationSlot(WallpaperDestination.BOTH, lock))
 
-    return when (destination) {
+    return when (effectiveDestination(destination, lock, home)) {
         WallpaperDestination.LOCK -> listOf(RotationSlot(WallpaperDestination.LOCK, lock))
         WallpaperDestination.HOME -> listOf(RotationSlot(WallpaperDestination.HOME, home))
         WallpaperDestination.BOTH ->
@@ -61,5 +70,10 @@ class RotationSlotResolver @Inject constructor(
     suspend fun current(): List<RotationSlot> {
         val (lock, home) = repository.assignedCollectionIdsFlow().first()
         return resolveSlots(wallpaperModeResolver.effectiveMode(), appDataStore.getWallpaperDestination(), lock, home)
+    }
+
+    suspend fun effectiveDestination(): WallpaperDestination {
+        val (lock, home) = repository.assignedCollectionIdsFlow().first()
+        return effectiveDestination(appDataStore.getWallpaperDestination(), lock, home)
     }
 }

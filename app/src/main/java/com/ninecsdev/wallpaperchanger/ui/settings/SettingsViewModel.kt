@@ -191,9 +191,15 @@ class SettingsViewModel @Inject constructor(
             settingsState,
             storage,
             clearingCache,
-            backupExporter.state
-        ) { state, storage, clearing, export ->
-            state.copy(storage = storage, isClearingCache = clearing, backupExport = export)
+            backupExporter.state,
+            repository.assignedCollectionIdsFlow()
+        ) { state, storage, clearing, export, (lock, home) ->
+            state.copy(
+                storage = storage,
+                isClearingCache = clearing,
+                backupExport = export,
+                hasCollectionPerScreen = lock != home
+            )
         }
             .stateIn(
                 scope = viewModelScope,
@@ -257,6 +263,14 @@ class SettingsViewModel @Inject constructor(
                 // wallpaper change); the normal entry path renders via the set button instead.
                 if (mode == WallpaperMode.ATMOSPHERE) atmosphereTransition.reconcile()
             }
+        }
+    }
+
+    override fun mergeScreenCollections() {
+        viewModelScope.launch {
+            val homeOnly = appDataStore.getWallpaperDestination() == WallpaperDestination.HOME
+            val kept = if (homeOnly) repository.getHomeCollection() else repository.getLockCollection()
+            kept?.let { repository.assignCollection(it.id, WallpaperDestination.BOTH) }
         }
     }
 

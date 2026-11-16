@@ -45,6 +45,7 @@ data class SettingsUiState(
     val atmosphereEngineActive: Boolean? = null,
     // Whether a source image exists to feed the atmosphere renderer; gates the set-button up-front.
     val hasAtmosphereSource: Boolean = false,
+    val hasCollectionPerScreen: Boolean = false,
     val wallpaperZoomFix: WallpaperZoomFix = WallpaperZoomFix.OFF,
     val compressionQualityHigh: Int = 95,
     val compressionQualityLow: Int = 80,
@@ -66,7 +67,15 @@ data class SettingsUiState(
     val effectiveKeepLocalCopies: Boolean
         get() = keepLocalCopies || !hasMediaAccess
 
-    /** The destination only governs static delivery, so it is inert from the moment the user opts into atmosphere (desired mode, not effective). */
-    val isDestinationEnabled: Boolean
+    /** A collection per screen only exists in static delivery, so it is inert from the moment the user opts into atmosphere (desired mode, not effective). */
+    val isCollectionPerScreenEnabled: Boolean
         get() = wallpaperMode != WallpaperMode.ATMOSPHERE
+
+    /** A collection per screen covers both screens while the stored choice waits for it to end. */
+    val shownDestination: WallpaperDestination
+        get() = if (hasCollectionPerScreen || wallpaperMode == WallpaperMode.ATMOSPHERE) WallpaperDestination.BOTH else wallpaperDestination
+
+    /** The destination only governs static delivery, and a collection per screen overrides it. */
+    val isDestinationEnabled: Boolean
+        get() = wallpaperMode != WallpaperMode.ATMOSPHERE && !hasCollectionPerScreen
 }

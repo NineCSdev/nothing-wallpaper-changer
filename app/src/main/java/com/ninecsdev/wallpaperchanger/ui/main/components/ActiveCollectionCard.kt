@@ -85,19 +85,18 @@ private const val PLACEHOLDER_TILE_COUNT = 4
 
 /**
  * One row per rotation in effect. Two rows are a different collection per screen: both strips are drawn,
- * one in front and the other showing below it. [canSplit] offers the home screen its own collection.
+ * one in front and the other showing below it.
  */
 @Composable
 internal fun ActiveCollectionCard(
     rows: List<CollectionRow>,
-    canSplit: Boolean,
     onChangeCollection: (WallpaperDestination) -> Unit
 ) {
     NothingOutlinedCard {
         if (rows.size > 1) {
             SplitContent(rows = rows, onChangeCollection = onChangeCollection)
         } else {
-            SingleContent(row = rows.firstOrNull(), canSplit = canSplit, onChangeCollection = onChangeCollection)
+            SingleContent(row = rows.firstOrNull(), onChangeCollection = onChangeCollection)
         }
     }
 }
@@ -105,7 +104,6 @@ internal fun ActiveCollectionCard(
 @Composable
 private fun SingleContent(
     row: CollectionRow?,
-    canSplit: Boolean,
     onChangeCollection: (WallpaperDestination) -> Unit
 ) {
     val displayName = row?.collection?.resolveDisplayName(LocalContext.current)
@@ -145,18 +143,6 @@ private fun SingleContent(
 
     Box(modifier = Modifier.padding(StripPadding)) {
         ImageStrip(collectionId = row?.collection?.id, images = row?.images.orEmpty())
-    }
-
-    if (row != null && canSplit) {
-        NothingCardDivider()
-
-        ScreenRow(
-            icon = WallpaperDestination.HOME.icon,
-            label = stringResource(R.string.settings_destination_home),
-            name = stringResource(R.string.label_same_as_lock_screen),
-            isEmphasized = false,
-            onChange = { onChangeCollection(WallpaperDestination.HOME) }
-        )
     }
 }
 
@@ -228,15 +214,15 @@ private fun StripLayer(
     }
 }
 
-/** A screen and the collection it rotates. [onSelect], when given, makes the name a way to choose this screen's strip. */
+/** A screen and the collection it rotates; the name is a way to choose this screen's strip. */
 @Composable
 private fun ScreenRow(
     icon: ImageVector,
     label: String,
     name: String,
     isEmphasized: Boolean,
-    onChange: () -> Unit,
-    onSelect: (() -> Unit)? = null
+    onSelect: () -> Unit,
+    onChange: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -247,7 +233,7 @@ private fun ScreenRow(
         Row(
             modifier = Modifier
                 .weight(1f)
-                .then(if (onSelect != null) Modifier.clickable(onClick = onSelect) else Modifier)
+                .clickable(onClick = onSelect)
                 .padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -372,7 +358,6 @@ private fun PreviewSelectionCardSingle() {
         Box(Modifier.padding(16.dp)) {
             ActiveCollectionCard(
                 rows = listOf(previewRow("Amoled Collection", WallpaperDestination.BOTH, 1L)),
-                canSplit = true,
                 onChangeCollection = {}
             )
         }
@@ -389,7 +374,6 @@ private fun PreviewSelectionCardSplit() {
                     previewRow("Amoled Collection", WallpaperDestination.LOCK, 1L),
                     previewRow("Nature", WallpaperDestination.HOME, 2L)
                 ),
-                canSplit = true,
                 onChangeCollection = {}
             )
         }

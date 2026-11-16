@@ -5,6 +5,7 @@ import android.content.Context
 import android.util.Log
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
+import com.ninecsdev.wallpaperchanger.logic.rotation.RotationSlotResolver
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereDelivery
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
@@ -43,7 +44,8 @@ class WallpaperDelivery @Inject constructor(
     private val wallpaperBuffer: WallpaperBuffer,
     private val renderer: WallpaperRenderer,
     private val wallpaperModeResolver: WallpaperModeResolver,
-    private val atmosphereDelivery: AtmosphereDelivery
+    private val atmosphereDelivery: AtmosphereDelivery,
+    private val rotationSlotResolver: RotationSlotResolver
 ) {
     private companion object {
         const val TAG = "WallpaperDelivery"
@@ -65,10 +67,10 @@ class WallpaperDelivery @Inject constructor(
         )
     }
 
-    /** The global default wallpaper, on the screens the destination setting names. */
+    /** The global default wallpaper, on the screens that rotate. */
     suspend fun applyDefaultWallpaper(): Boolean {
         val defaultWallpaper = repository.getDefaultWallpaper() ?: return false
-        return applyWallpaper(defaultWallpaper, appDataStore.getWallpaperDestination())
+        return applyWallpaper(defaultWallpaper, rotationSlotResolver.effectiveDestination())
     }
 
     /** Puts an image from outside the rotation on [address]; in effective atmosphere the engine takes it, whatever the address. */

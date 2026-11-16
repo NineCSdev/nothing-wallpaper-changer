@@ -31,8 +31,6 @@ data class MainUiState(
 
     /** Empty with no collection assigned; two when each screen rotates its own. */
     val collectionRows: List<CollectionRow> = emptyList(),
-    /** Whether a different collection per screen can take effect: static delivery to both screens. */
-    val canSplit: Boolean = false,
 
     val defaultWallpaper: WallpaperImage? = null,
     val revertToDefaultOnStop: Boolean = true,
