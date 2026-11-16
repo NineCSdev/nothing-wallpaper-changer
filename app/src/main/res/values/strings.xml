@@ -46,7 +46,9 @@
     <string name="label_select_collection">SELECT COLLECTION</string>
     <string name="label_select_lock_collection">LOCK SCREEN COLLECTION</string>
     <string name="label_select_home_collection">HOME SCREEN COLLECTION</string>
-    <string name="action_same_as_lock_screen">SAME AS LOCK SCREEN</string>
+    <string name="action_stop_rotating_screen">Don\'t rotate this screen</string>
+    <string name="cd_lock_screen_collection">Lock screen collection</string>
+    <string name="cd_home_screen_collection">Home screen collection</string>
     <string name="cd_bring_strip_forward">Show this screen\'s wallpapers</string>
 
     <!-- Service status labels -->

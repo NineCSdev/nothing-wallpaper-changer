@@ -49,6 +49,7 @@ fun MainScreen(
     onStopClick: () -> Unit,
     onChangeCollection: (WallpaperDestination) -> Unit,
     onPickCollection: (Long) -> Unit,
+    onStopRotatingScreen: () -> Unit,
     onDismissPicker: () -> Unit,
     onOpenCollectionsClick: () -> Unit,
     onCreateCollectionClick: (WallpaperDestination) -> Unit,
@@ -162,6 +163,7 @@ fun MainScreen(
             state = uiState.pickerSheet,
             target = target,
             onPick = onPickCollection,
+            onStopRotating = onStopRotatingScreen,
             onDismiss = onDismissPicker,
             onCreateCollection = {
                 onDismissPicker()
@@ -186,6 +188,7 @@ fun MainScreenRunningPreview() {
                 onStopClick = {},
                 onChangeCollection = {},
                 onPickCollection = {},
+                onStopRotatingScreen = {},
                 onDismissPicker = {},
                 onOpenCollectionsClick = {},
                 onCreateCollectionClick = {},
@@ -215,6 +218,7 @@ fun MainScreenEmptyPreview() {
                 onStopClick = {},
                 onChangeCollection = {},
                 onPickCollection = {},
+                onStopRotatingScreen = {},
                 onDismissPicker = {},
                 onOpenCollectionsClick = {},
                 onCreateCollectionClick = {},

@@ -67,6 +67,7 @@ fun MainRoute(
         onStopClick = onStopService,
         onChangeCollection = viewModel::openPicker,
         onPickCollection = viewModel::pickCollection,
+        onStopRotatingScreen = viewModel::stopRotatingPickedScreen,
         onDismissPicker = viewModel::closePicker,
         onOpenCollectionsClick = onOpenCollections,
         onCreateCollectionClick = onCreateCollection,

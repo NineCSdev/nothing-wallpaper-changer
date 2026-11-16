@@ -36,7 +36,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,6 +60,9 @@ data class CollectionPreviewState(
 fun Map<Long, CollectionPreview>.asPreviewStates(): Map<Long, CollectionPreviewState> =
     mapValues { (_, preview) -> CollectionPreviewState(preview.previewFiles, preview.imageCount) }
 
+/** A marker in a tile's top-end corner. */
+data class CollectionBadge(val icon: ImageVector, val description: String)
+
 @Composable
 fun CollectionGridItem(
     name: String,
@@ -67,7 +71,8 @@ fun CollectionGridItem(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     isPinned: Boolean = false,
-    isActive: Boolean = false
+    isActive: Boolean = false,
+    badge: CollectionBadge? = null
 ) {
     Column(
         modifier = modifier
@@ -94,42 +99,17 @@ fun CollectionGridItem(
             GridContent(state.previewFiles, state.totalCount)
 
             if (isPinned) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(8.dp)
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(NothingWhite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.icon_pinned),
-                        contentDescription = stringResource(R.string.cd_pinned_collection),
-                        tint = NothingBlack,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+                CornerBadge(
+                    icon = ImageVector.vectorResource(R.drawable.icon_pinned),
+                    description = stringResource(R.string.cd_pinned_collection),
+                    modifier = Modifier.align(Alignment.TopStart)
+                )
             }
 
-            // Active-collection marker, top-right over the preview only for when selecting active from main screen.
-            if (isActive) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(NothingWhite),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Check,
-                        contentDescription = stringResource(R.string.cd_active_collection),
-                        tint = NothingBlack,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
+            // The active marker wins the corner; a picker never badges the collection it marks active
+            val endBadge = if (isActive) CollectionBadge(Icons.Default.Check, stringResource(R.string.cd_active_collection)) else badge
+            endBadge?.let {
+                CornerBadge(it.icon, it.description, Modifier.align(Alignment.TopEnd))
             }
         }
 
@@ -141,6 +121,25 @@ fun CollectionGridItem(
             color = NothingWhite.copy(alpha = 0.6f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun CornerBadge(icon: ImageVector, description: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(8.dp)
+            .size(24.dp)
+            .clip(CircleShape)
+            .background(NothingWhite),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = description,
+            tint = NothingBlack,
+            modifier = Modifier.size(18.dp),
         )
     }
 }

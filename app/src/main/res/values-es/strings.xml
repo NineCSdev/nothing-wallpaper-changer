@@ -44,7 +44,9 @@
     <string name="label_select_collection">SELECCIONAR COLECCIÓN</string>
     <string name="label_select_lock_collection">COLECCIÓN DE BLOQUEO</string>
     <string name="label_select_home_collection">COLECCIÓN DE INICIO</string>
-    <string name="action_same_as_lock_screen">IGUAL QUE LA DE BLOQUEO</string>
+    <string name="action_stop_rotating_screen">No rotar esta pantalla</string>
+    <string name="cd_lock_screen_collection">Colección de la pantalla de bloqueo</string>
+    <string name="cd_home_screen_collection">Colección de la pantalla de inicio</string>
     <string name="cd_bring_strip_forward">Mostrar los fondos de esta pantalla</string>
 
     <!-- Service status labels -->

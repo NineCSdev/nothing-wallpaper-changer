@@ -9,14 +9,14 @@ import com.ninecsdev.wallpaperchanger.ui.components.CollectionPreviewState
 /**
  * Open while [target] names the screens the pick is for. [collections] and [previewStates] are only
  * populated while it is open. [currentCollectionId] is what those screens rotate now, and
- * [lockCollectionId] is set when the pick can instead rejoin the lock screen's collection.
+ * [otherCollectionId] is the other screen's, set while each screen rotates its own.
  */
 data class CollectionPickerSheetState(
     val target: WallpaperDestination? = null,
     val collections: List<WallpaperCollection> = emptyList(),
     val previewStates: Map<Long, CollectionPreviewState> = emptyMap(),
     val currentCollectionId: Long? = null,
-    val lockCollectionId: Long? = null
+    val otherCollectionId: Long? = null
 )
 
 /** A rotation in effect, as the main card lists it. A pick made from it is for [target]. */

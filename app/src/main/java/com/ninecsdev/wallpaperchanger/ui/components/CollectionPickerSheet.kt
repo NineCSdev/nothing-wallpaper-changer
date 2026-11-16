@@ -2,6 +2,7 @@ package com.ninecsdev.wallpaperchanger.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -9,21 +10,24 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingBottomSheet
@@ -37,15 +41,16 @@ data class CollectionPickerItem(
     val name: String,
     val previewState: CollectionPreviewState,
     val isActive: Boolean = false,
-    val isPinned: Boolean = false
+    val isPinned: Boolean = false,
+    val badge: CollectionBadge? = null
 )
 
-/** A choice the sheet offers besides its collections. */
-data class CollectionPickerAction(val label: String, val onClick: () -> Unit)
+/** A choice the sheet offers besides its collections, shown as an icon beside the title. */
+data class CollectionPickerAction(val icon: ImageVector, val label: String, val onClick: () -> Unit)
 
 /**
  * With [onCreateNew] set, a "new collection" tile leads the grid and stands in for the empty state.
- * [action] sits above the grid. Every click runs after the slide-out.
+ * [action] sits at the end of the title row. Every click runs after the slide-out.
  */
 // TODO tests: see vault note tests/Collection Picker Tests.md
 @OptIn(ExperimentalMaterial3Api::class)
@@ -85,24 +90,34 @@ private fun CollectionPickerContent(
     action: CollectionPickerAction?
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            style = NothingType.titleCaps,
-            color = NothingWhite,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .heightIn(min = 40.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = title,
+                style = NothingType.titleCaps,
+                color = NothingWhite
+            )
 
-        if (action != null) {
-            OutlinedButton(
-                onClick = action.onClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 24.dp, top = 16.dp, end = 24.dp),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, NothingWhite.copy(alpha = 0.5f)),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = NothingWhite)
-            ) {
-                Text(text = action.label, style = NothingType.actionEmphasis)
+            if (action != null) {
+                OutlinedIconButton(
+                    onClick = action.onClick,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .size(40.dp),
+                    border = BorderStroke(1.dp, NothingWhite.copy(alpha = 0.5f)),
+                    colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = NothingWhite)
+                ) {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = action.label,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
 
@@ -129,7 +144,8 @@ private fun CollectionPickerContent(
                     state = item.previewState,
                     onClick = { onItemClick(item) },
                     isPinned = item.isPinned,
-                    isActive = item.isActive
+                    isActive = item.isActive,
+                    badge = item.badge
                 )
             }
         }

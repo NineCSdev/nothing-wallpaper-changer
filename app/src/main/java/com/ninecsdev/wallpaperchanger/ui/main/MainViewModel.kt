@@ -123,15 +123,15 @@ class MainViewModel @Inject constructor(
                     repository.getAllCollections()
                         .map { it.sortedByDescending { coll -> coll.lastUsedAt }.pinnedFirst() },
                     repository.observeCollectionPreviews(),
-                    assignedFlow
-                ) { collections, previews, assigned ->
-                    val isSplit = assigned.lock?.id != assigned.home?.id
+                    assignedFlow,
+                    rowsFlow
+                ) { collections, previews, assigned, rows ->
                     CollectionPickerSheetState(
                         target = target,
                         collections = collections,
                         previewStates = previews.asPreviewStates(),
                         currentCollectionId = if (target == WallpaperDestination.HOME) assigned.home?.id else assigned.lock?.id,
-                        lockCollectionId = assigned.lock?.id.takeIf { target == WallpaperDestination.HOME && isSplit }
+                        otherCollectionId = rows.takeIf { it.size > 1 }?.firstOrNull { it.target != target }?.collection?.id
                     )
                 }
             }
@@ -220,6 +220,20 @@ class MainViewModel @Inject constructor(
         val target = pickerTarget.value ?: return
         closePicker()
         viewModelScope.launch { repository.assignCollection(collectionId, target) }
+    }
+
+    /** Stops rotating the screen the open picker is for: both screens take the other's collection, and only that one rotates. */
+    fun stopRotatingPickedScreen() {
+        val target = pickerTarget.value ?: return
+        closePicker()
+        val remaining = if (target == WallpaperDestination.HOME) WallpaperDestination.LOCK else WallpaperDestination.HOME
+        viewModelScope.launch {
+            val kept = if (remaining == WallpaperDestination.LOCK) repository.getLockCollection() else repository.getHomeCollection()
+            kept ?: return@launch
+            // Destination first: the split overrides it, so the merge is the only write that changes what rotates
+            appDataStore.setWallpaperDestination(remaining)
+            repository.assignCollection(kept.id, WallpaperDestination.BOTH)
+        }
     }
 
     /** The system has no signal for a wallpaper change, so the card's mode is re-read whenever the user returns. */
