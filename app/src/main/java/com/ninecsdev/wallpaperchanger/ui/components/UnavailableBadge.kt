@@ -8,6 +8,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -33,6 +36,12 @@ internal fun UnavailableBadge(modifier: Modifier = Modifier, size: Int = 14) {
         )
     }
 }
+
+private val Grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+
+/** Drains the color from an unavailable wallpaper's image, wherever the badge or the re-link card marks it. */
+internal fun Modifier.unavailableGrayscale(isAvailable: Boolean): Modifier =
+    if (isAvailable) this else graphicsLayer { colorFilter = Grayscale }
 
 @Preview(name = "Unavailable Badge preview", backgroundColor = 0xFF000000)
 @Composable

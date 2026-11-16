@@ -101,6 +101,7 @@ import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnail
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.components.EditedBadge
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.components.FavoriteBadge
 import com.ninecsdev.wallpaperchanger.ui.components.UnavailableBadge
+import com.ninecsdev.wallpaperchanger.ui.components.unavailableGrayscale
 import com.ninecsdev.wallpaperchanger.ui.components.CollectionPickerItem
 import com.ninecsdev.wallpaperchanger.ui.components.CollectionPickerSheet
 import com.ninecsdev.wallpaperchanger.ui.designsystem.ConfirmationOverlay
@@ -601,6 +602,7 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                     .padding(1.dp)
                     .clip(RoundedCornerShape(if (isSelectionMode && isSelected) 8.dp else 0.dp))
                     .then(if (sharesPreviewBounds) Modifier else Modifier.background(NothingGray))
+                    .unavailableGrayscale(wallpaper.isAvailable)
                 // Both branches render a centered crop at any bounds, so the shared-element
                 // bounds animation (square cell to overlay rect) is itself the crop-rect morph.
                 // A close draws only this end, so the page's own pixels stand in until the

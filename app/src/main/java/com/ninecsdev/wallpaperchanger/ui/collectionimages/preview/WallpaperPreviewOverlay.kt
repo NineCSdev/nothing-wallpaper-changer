@@ -49,6 +49,7 @@ import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.intrinsicAspectRatio
 import com.ninecsdev.wallpaperchanger.ui.collectionimages.previewFlightModifier
 import com.ninecsdev.wallpaperchanger.ui.components.EditableWallpaperImage
+import com.ninecsdev.wallpaperchanger.ui.components.unavailableGrayscale
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
@@ -325,6 +326,7 @@ private fun PreviewPage(
             // Order is load-bearing: framing sets the laid-out bounds the close flight departs from,
             // so it comes before the flight modifier, and transform is draw-only, so it comes after
             val pageContent = measureContent.then(framing).then(flightModifier).then(transform)
+                .unavailableGrayscale(wallpaper.isAvailable)
             if (wallpaper.editParams == null) {
                 UneditedPreviewImage(
                     wallpaper = wallpaper,
