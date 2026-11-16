@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.zIndex
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
@@ -83,9 +85,15 @@ private const val TILE_DECODE_FRACTION = 0.2f
 
 private const val PLACEHOLDER_TILE_COUNT = 4
 
+private val RowHeight = 48.dp
+private val BackRowHeight = 28.dp
+private val RowStackBottomGap = 8.dp
+private val RowIconSize = 20.dp
+private val BackRowIconSize = 16.dp
+
 /**
- * One row per rotation in effect. Two rows are a different collection per screen: both strips are drawn,
- * one in front and the other showing below it.
+ * One row per rotation in effect. Two rows are a different collection per screen: both rows and both
+ * strips are drawn, one screen in front and the other showing below it.
  */
 @Composable
 internal fun ActiveCollectionCard(
@@ -154,15 +162,22 @@ private fun SplitContent(
     var frontTarget by rememberSaveable { mutableStateOf(WallpaperDestination.LOCK) }
     val context = LocalContext.current
 
-    rows.forEach { row ->
-        ScreenRow(
-            icon = row.target.icon,
-            label = stringResource(row.target.labelRes),
-            name = row.collection.resolveDisplayName(context).uppercase(),
-            isEmphasized = row.target == frontTarget,
-            onSelect = { frontTarget = row.target },
-            onChange = { onChangeCollection(row.target) }
-        )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = RowStackBottomGap)
+            .height(RowHeight + BackRowHeight)
+    ) {
+        rows.forEach { row ->
+            ScreenRow(
+                icon = row.target.icon,
+                label = stringResource(row.target.labelRes),
+                name = row.collection.resolveDisplayName(context).uppercase(),
+                isFront = row.target == frontTarget,
+                onSelect = { frontTarget = row.target },
+                onChange = { onChangeCollection(row.target) }
+            )
+        }
     }
 
     NothingCardDivider()
@@ -214,40 +229,49 @@ private fun StripLayer(
     }
 }
 
-/** A screen and the collection it rotates; the name is a way to choose this screen's strip. */
+/**
+ * A screen and the collection it rotates. Behind, it sits below the other row, shrunk and dimmed like a
+ * back strip; its name brings it forward and its change button still works.
+ */
 @Composable
 private fun ScreenRow(
     icon: ImageVector,
     label: String,
     name: String,
-    isEmphasized: Boolean,
+    isFront: Boolean,
     onSelect: () -> Unit,
     onChange: () -> Unit
 ) {
+    val front by animateFloatAsState(targetValue = if (isFront) 1f else 0f, label = "rowFront")
+
     Row(
         modifier = Modifier
+            .zIndex(front)
+            .offset { IntOffset(0, ((1f - front) * RowHeight.toPx()).roundToInt()) }
             .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp),
+            .height(lerp(BackRowHeight, RowHeight, front))
+            .graphicsLayer { alpha = BACK_ALPHA + (1f - BACK_ALPHA) * front }
+            .padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .clickable(onClick = onSelect)
-                .padding(vertical = 14.dp),
+                .fillMaxHeight()
+                .clickable(enabled = !isFront, onClick = onSelect),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                modifier = Modifier.size(20.dp),
-                tint = NothingWhite.copy(alpha = if (isEmphasized) 1f else 0.6f)
+                modifier = Modifier.size(lerp(BackRowIconSize, RowIconSize, front)),
+                tint = NothingWhite
             )
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = name,
-                style = if (isEmphasized) NothingType.rowTitle else NothingType.metaLabel,
-                color = NothingWhite.copy(alpha = if (isEmphasized) 1f else 0.6f),
+                style = if (isFront) NothingType.rowTitle else NothingType.metaLabel,
+                color = NothingWhite,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
