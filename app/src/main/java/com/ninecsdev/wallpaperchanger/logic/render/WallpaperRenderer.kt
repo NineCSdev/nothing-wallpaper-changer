@@ -9,7 +9,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.net.Uri
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.net.toUri
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore

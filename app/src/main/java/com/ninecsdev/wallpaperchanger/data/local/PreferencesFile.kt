@@ -1,7 +1,7 @@
 package com.ninecsdev.wallpaperchanger.data.local
 
 import android.content.Context
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.MutablePreferences

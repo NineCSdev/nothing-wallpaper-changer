@@ -2,7 +2,7 @@ package com.ninecsdev.wallpaperchanger.logic.delivery
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereSource

@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.data.backup
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.model.enums.AppCollectionRole
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.Serializable

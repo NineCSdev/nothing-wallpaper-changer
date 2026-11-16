@@ -5,7 +5,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereProtocol

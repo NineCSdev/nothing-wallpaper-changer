@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.PowerManager
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationCoordinator
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationScheduler

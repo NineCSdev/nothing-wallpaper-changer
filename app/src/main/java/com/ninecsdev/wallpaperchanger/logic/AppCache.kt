@@ -4,7 +4,7 @@ import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.os.StatFs
 import android.os.storage.StorageManager
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.logic.delivery.WallpaperBuffer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers

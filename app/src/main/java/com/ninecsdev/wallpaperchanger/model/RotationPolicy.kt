@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.model
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import java.time.Instant
 import java.time.ZoneId
 

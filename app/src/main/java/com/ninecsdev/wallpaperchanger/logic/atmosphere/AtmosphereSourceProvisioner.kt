@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.logic.atmosphere
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationSlotResolver
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecord

@@ -1,7 +1,7 @@
 package com.ninecsdev.wallpaperchanger.data.source
 
 import android.os.SystemClock
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.di.ApplicationScope
 import com.ninecsdev.wallpaperchanger.model.enums.SourceType
 import com.ninecsdev.wallpaperchanger.util.mapConcurrently

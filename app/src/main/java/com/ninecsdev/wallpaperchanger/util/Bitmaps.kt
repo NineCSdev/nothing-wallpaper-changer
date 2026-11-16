@@ -8,7 +8,6 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
-import android.util.Log
 import android.view.WindowManager
 import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream

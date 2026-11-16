@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.data.backup
 import android.content.Context
 import android.net.Uri
 import android.os.storage.StorageManager
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.InstallSnapshot
 import com.ninecsdev.wallpaperchanger.data.SnapshotExclusion
 import com.ninecsdev.wallpaperchanger.data.SnapshotMembership

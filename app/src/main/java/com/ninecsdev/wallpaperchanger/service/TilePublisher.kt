@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.service
 import android.content.ComponentName
 import android.content.Context
 import android.service.quicksettings.TileService
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.di.ApplicationScope
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
 import com.ninecsdev.wallpaperchanger.model.ServiceState

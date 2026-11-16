@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.ui.backup
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.net.toUri
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel

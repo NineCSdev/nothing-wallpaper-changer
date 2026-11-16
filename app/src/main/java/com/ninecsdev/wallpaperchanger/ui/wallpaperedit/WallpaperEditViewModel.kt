@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.ui.wallpaperedit
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope

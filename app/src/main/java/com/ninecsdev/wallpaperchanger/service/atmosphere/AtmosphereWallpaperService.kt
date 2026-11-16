@@ -10,7 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import android.view.Surface
 import com.ninecsdev.wallpaperchanger.BuildConfig
 import com.ninecsdev.wallpaperchanger.util.Bitmaps

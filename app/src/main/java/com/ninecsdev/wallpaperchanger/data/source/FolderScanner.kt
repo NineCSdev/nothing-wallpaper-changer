@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.data.source
 import android.content.Context
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

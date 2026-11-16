@@ -5,7 +5,7 @@ import android.graphics.Bitmap
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereSource
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.VertexInfo
 import java.util.concurrent.atomic.AtomicBoolean

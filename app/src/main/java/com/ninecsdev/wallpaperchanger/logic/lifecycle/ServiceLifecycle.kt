@@ -7,7 +7,7 @@ import android.content.IntentFilter
 import android.database.ContentObserver
 import android.os.PowerManager
 import android.provider.Settings
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperDao
 import com.ninecsdev.wallpaperchanger.model.LifecycleVerdict

@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.service.atmosphere
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereProtocol
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereSourceProvisioner
 import dagger.hilt.android.AndroidEntryPoint

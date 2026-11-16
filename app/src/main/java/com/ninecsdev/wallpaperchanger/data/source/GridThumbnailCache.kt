@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.data.source
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.graphics.scale
 import androidx.core.net.toUri
 import com.ninecsdev.wallpaperchanger.util.Bitmaps

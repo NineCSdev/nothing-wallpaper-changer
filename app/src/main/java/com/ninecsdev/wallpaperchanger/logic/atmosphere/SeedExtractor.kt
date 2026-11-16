@@ -2,7 +2,7 @@ package com.ninecsdev.wallpaperchanger.logic.atmosphere
 
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.graphics.ColorUtils
 import androidx.palette.graphics.Palette
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.VertexInfo

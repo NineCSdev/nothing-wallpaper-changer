@@ -1,7 +1,7 @@
 package com.ninecsdev.wallpaperchanger.ui.collectionlist
 
 import android.net.Uri
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository

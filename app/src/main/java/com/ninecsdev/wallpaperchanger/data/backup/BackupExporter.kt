@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.data.backup
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.net.toUri
 import com.ninecsdev.wallpaperchanger.BuildConfig
 import com.ninecsdev.wallpaperchanger.data.InstallRows

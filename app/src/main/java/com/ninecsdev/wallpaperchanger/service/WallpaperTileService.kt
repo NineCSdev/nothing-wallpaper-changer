@@ -4,7 +4,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.annotation.StringRes
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle

@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.ui.components
 import android.app.WallpaperManager
 import android.content.ComponentName
 import android.content.Intent
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

@@ -3,7 +3,7 @@ package com.ninecsdev.wallpaperchanger.ui.settings
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.core.net.toUri
 
 private const val TAG = "ExternalLink"

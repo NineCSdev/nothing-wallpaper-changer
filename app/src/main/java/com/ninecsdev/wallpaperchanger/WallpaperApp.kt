@@ -11,6 +11,7 @@ import com.ninecsdev.wallpaperchanger.service.TilePublisher
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.CollectionGridWarmer
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnailFetcher
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStampInterceptor
+import com.ninecsdev.wallpaperchanger.util.LogFile
 import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
@@ -23,6 +24,7 @@ class WallpaperApp : Application(), SingletonImageLoader.Factory {
     @Inject lateinit var sourceChanges: SourceChanges
 
     override fun onCreate() {
+        LogFile.start(this)
         super.onCreate()
         tilePublisher.start()
     }

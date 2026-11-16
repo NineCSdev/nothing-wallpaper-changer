@@ -1,6 +1,6 @@
 package com.ninecsdev.wallpaperchanger.data.local
 
-import android.util.Log
+import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.room.TypeConverter
 import com.ninecsdev.wallpaperchanger.model.enums.AppCollectionRole
 import com.ninecsdev.wallpaperchanger.model.enums.CollectionType
