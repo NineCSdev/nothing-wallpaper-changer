@@ -72,7 +72,7 @@ class ScreenStateReceiver(
 
                 // Safety check: if the user woke the screen during the delay abort
                 if (powerManager.isInteractive) {
-                    Log.w(tag, "Screen woke up. Aborting.")
+                    Log.i(tag, "Screen woke during the settle delay; not rotating.")
                     return@launch
                 }
 

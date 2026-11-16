@@ -28,8 +28,6 @@ class ServiceRestartReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in HANDLED_ACTIONS) return
 
-        Log.d(tag, "Received $action. Checking whether to restart service...")
-
         val pendingResult = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
@@ -41,7 +39,7 @@ class ServiceRestartReceiver : BroadcastReceiver() {
                 if (restart) {
                     startServiceSafely(context, action)
                 } else {
-                    Log.d(tag, "Not restarting service: gating conditions not met for $action.")
+                    Log.d(tag, "Not restarting the service after $action: it was not running, or start on boot is off.")
                 }
             } finally {
                 pendingResult.finish()

@@ -2,7 +2,6 @@ package com.ninecsdev.wallpaperchanger.data
 
 import com.ninecsdev.wallpaperchanger.util.Log
 import androidx.room.withTransaction
-import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.local.CollectionPreview
 import com.ninecsdev.wallpaperchanger.data.local.AppDatabase
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperDao
@@ -221,7 +220,7 @@ class WallpaperRepository @Inject constructor(
                     isManuallyAdded = false
                 )
                 if (assignTo != null && !isFirst) dao.assignCollection(collectionId, assignTo != WallpaperDestination.HOME, assignTo != WallpaperDestination.LOCK)
-                Log.d(TAG, "Imported ${scannedUris.size} images to collection: $name")
+                Log.d(TAG, "Imported ${scannedUris.size} images to collection $collectionId")
                 isFirst
             }
         } catch (e: Exception) {
@@ -669,7 +668,6 @@ class WallpaperRepository @Inject constructor(
 
         dao.assignCollection(collectionId, lock, home)
         if (collection.type == CollectionType.FOLDER) {
-            Log.d(TAG, "Auto-syncing folder collection: ${collection.name}")
             syncCollection(collectionId)
         }
     }
@@ -685,12 +683,10 @@ class WallpaperRepository @Inject constructor(
 
         if (collection.type == CollectionType.FOLDER && collection.rootUriString != null) {
             try {
-                Log.d(TAG, "Syncing physical folder for collection: ${collection.name}")
-
                 val freshUris = folderScanner.scan(collection.rootUriString)
 
                 val added = syncFolderImages(collectionId, freshUris)
-                Log.d(TAG, "Sync complete: ${freshUris.size} on disk, $added new images added.")
+                Log.d(TAG, "Synced folder collection $collectionId: ${freshUris.size} on disk, $added added.")
             } catch (e: CancellationException) {
                 // Not a sync failure
                 throw e

@@ -109,13 +109,13 @@ class WallpaperBuffer @Inject constructor(
             // Not a preparation failure: the caller is being torn down
             throw e
         } catch (e: FileNotFoundException) {
-            Log.w(TAG, "Source unreadable, likely deleted: ${wallpaper.uriString}", e)
+            Log.w(TAG, "Source of wallpaper ${wallpaper.id} is unreadable, likely deleted", e)
             BufferPreparationResult.Failure(definitive = true)
         } catch (e: SecurityException) {
-            Log.w(TAG, "Permission revoked for source: ${wallpaper.uriString}", e)
+            Log.w(TAG, "Permission revoked for the source of wallpaper ${wallpaper.id}", e)
             BufferPreparationResult.Failure(definitive = true)
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to prepare the next wallpaper", e)
+            Log.e(TAG, "Failed to prepare wallpaper ${wallpaper.id}", e)
             BufferPreparationResult.Failure(definitive = false)
         }
     }
@@ -134,7 +134,7 @@ class WallpaperBuffer @Inject constructor(
                 return BufferPreparationResult.Failure(definitive = false)
             }
             wallpaperRecordStore.setBufferedWallpaper(WallpaperScreen.LOCK, wallpaper.id, wallpaper.collectionId)
-            Log.d(TAG, "Staged atmosphere delivery: ${imageBytes.size / 1024} KB | Rule: $cropRule")
+            Log.d(TAG, "Staged wallpaper ${wallpaper.id} for atmosphere: ${imageBytes.size / 1024} KB, $cropRule")
         } finally {
             render.bitmap.recycle()
         }
@@ -155,7 +155,8 @@ class WallpaperBuffer @Inject constructor(
         val rendered = renderer.renderStatic(wallpaper, cropRule) ?: return BufferPreparationResult.Failure(definitive = false)
         try {
             if (screen == WallpaperScreen.LOCK) AtmosphereSource.clearPending(appContext.filesDir)
-            writeBuffer(screen, rendered, cropRule)
+            writeBuffer(screen, rendered)
+            Log.d(TAG, "Prepared wallpaper ${wallpaper.id} for $screen: ${getBufferFile(screen).length() / 1024} KB, $cropRule")
             wallpaperRecordStore.setBufferedWallpaper(screen, wallpaper.id, wallpaper.collectionId, renderKey)
         } finally {
             rendered.recycle()
@@ -171,12 +172,11 @@ class WallpaperBuffer @Inject constructor(
     }
 
     /** Hops to IO itself: two of the three refill callers reach here from a main-thread scope. */
-    private suspend fun writeBuffer(screen: WallpaperScreen, bitmap: Bitmap, cropRule: CropRule) = withContext(Dispatchers.IO) {
+    private suspend fun writeBuffer(screen: WallpaperScreen, bitmap: Bitmap) = withContext(Dispatchers.IO) {
         val bufferFile = getBufferFile(screen)
         // Written aside and swapped in: the rotation consumer may open this file at any moment.
         writeAtomically(getTempFile(screen), bufferFile) { temp ->
             Bitmaps.compressToFile(bitmap, temp, quality = COMPRESSION_QUALITY)
         }
-        Log.d(TAG, "Buffer ready for $screen: ${bufferFile.length() / 1024} KB | Rule: $cropRule")
     }
 }

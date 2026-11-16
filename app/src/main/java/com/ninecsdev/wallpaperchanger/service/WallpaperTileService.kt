@@ -124,7 +124,6 @@ class WallpaperTileService : TileService() {
         tile.subtitle = getString(subtitleFor(state))
 
         tile.updateTile()
-        Log.d(tag, "Tile updated: state=${tile.state}")
     }
 
     private fun tileStateFor(state: ServiceState): Int = when (state) {

@@ -42,7 +42,6 @@ class TilePublisher @Inject constructor(
                 appContext,
                 ComponentName(appContext, WallpaperTileService::class.java)
             )
-            Log.d(TAG, "Asked the tile to redraw for $state")
         } catch (e: Exception) {
             Log.w(TAG, "Could not ask the tile to redraw for $state", e)
         }

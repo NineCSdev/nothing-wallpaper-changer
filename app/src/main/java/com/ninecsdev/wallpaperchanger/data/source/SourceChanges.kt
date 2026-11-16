@@ -103,8 +103,9 @@ class SourceChanges @Inject constructor(
                 put(uri, round.toString())
             }
         }
+        if (changed.isEmpty()) return
         Log.d(TAG, "Re-probed ${tracked.size} files in ${SystemClock.elapsedRealtime() - startedAt} ms, ${changed.size} changed")
-        if (changed.isNotEmpty()) _stamps.update { it + changed }
+        _stamps.update { it + changed }
     }
 
     private suspend fun currentFingerprints(tracked: Map<String, Shown>): Map<String, SourceFingerprint> {

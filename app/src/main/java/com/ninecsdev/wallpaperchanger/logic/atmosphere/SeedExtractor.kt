@@ -64,8 +64,6 @@ class SeedExtractor @Inject constructor() {
 
     /** [bitmap] is the fitted, edit-applied photo before framing: framing must not change the palette. */
     suspend fun extract(bitmap: Bitmap): List<VertexInfo> = withContext(Dispatchers.Default) {
-        val started = System.currentTimeMillis()
-
         val scan = prepareScan(bitmap, SCAN_ZOOM)
         try {
             // Palette downscales to 112x112 regardless; feeding it the reduced bitmap keeps
@@ -85,12 +83,6 @@ class SeedExtractor @Inject constructor() {
 
             val seeds = nearestPixelPerSwatch(scan, swatches)
             padToSeedCount(seeds, swatches[0])
-
-            Log.d(
-                TAG,
-                "Extracted ${seeds.size} seeds from ${scan.bitmap.width}x${scan.bitmap.height} " +
-                    "in ${System.currentTimeMillis() - started} ms"
-            )
             seeds
         } finally {
             scan.release()

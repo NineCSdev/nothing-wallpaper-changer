@@ -355,7 +355,6 @@ class WallpaperSources @Inject constructor(
         val mediaId = mediaIdOf(pickerUri) ?: return null
 
         val mediaUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId)
-        Log.d(TAG, "pickerUri: $pickerUri, mediaUri: $mediaUri")
         val pickedLength = sourceLength(pickerUri)
         val mediaLength = sourceLength(mediaUri)
 

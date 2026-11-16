@@ -224,6 +224,7 @@ class AtmosphereWallpaperService : GLWallpaperService() {
         }
 
         private fun reloadSource(fromRotation: Boolean) {
+            Log.i(TAG, "Reload requested (fromRotation=$fromRotation, preview=$isPreview)")
             decodeAndQueue(fromRotation) {
                 AtmosphereSource.readDecoded(this@AtmosphereWallpaperService.filesDir)
             }
@@ -310,6 +311,7 @@ class AtmosphereWallpaperService : GLWallpaperService() {
             if (!fromRotation || isPreview) return
             handler.post {
                 if (destroyed) return@post
+                Log.i(TAG, "Adopted the rotation delivery; reporting it displayed")
                 sendBroadcast(Intent(AtmosphereProtocol.ACTION_DISPLAYED).setPackage(packageName))
             }
         }

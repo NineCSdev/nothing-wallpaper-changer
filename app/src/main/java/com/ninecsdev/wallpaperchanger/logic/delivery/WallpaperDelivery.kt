@@ -61,9 +61,8 @@ class WallpaperDelivery @Inject constructor(
 
         Log.w(
             TAG,
-            "$path: atmosphere is the desired mode but the engine does not read as the system " +
-                "wallpaper, so this is taking the static path. If the engine was in fact live, " +
-                "this write has just replaced it."
+            "$path: atmosphere is desired but the engine does not read as the system wallpaper; " +
+                "taking the static path, which replaces the engine if it was in fact live."
         )
     }
 
@@ -107,7 +106,7 @@ class WallpaperDelivery @Inject constructor(
 
             wallpaperRecordStore.setAppliedWallpaperId(address.screens, wallpaper.id)
 
-            Log.i(TAG, "Successfully applied wallpaper ${wallpaper.id} to $address.")
+            Log.i(TAG, "Applied wallpaper ${wallpaper.id} to $address.")
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to apply wallpaper ${wallpaper.id} to $address", e)
@@ -180,7 +179,7 @@ class WallpaperDelivery @Inject constructor(
                 )
             }
 
-            Log.i(TAG, "Wallpaper applied successfully from the prepared image to $destination.")
+            Log.i(TAG, "Applied prepared wallpaper $bufferedId to $destination.")
             DeliveryOutcome.SHOWN
         } catch (e: Exception) {
             Log.e(TAG, "Failed to stream the prepared image to $destination", e)

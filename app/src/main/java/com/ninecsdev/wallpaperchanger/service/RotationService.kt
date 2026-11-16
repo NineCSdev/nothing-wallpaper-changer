@@ -12,6 +12,7 @@ import android.os.PowerManager
 import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
+import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycleTracker
 import com.ninecsdev.wallpaperchanger.logic.rotation.RotationCoordinator
@@ -54,6 +55,7 @@ class RotationService : Service() {
     @Inject lateinit var rotationCoordinator: RotationCoordinator
     @Inject lateinit var rotationScheduler: RotationScheduler
     @Inject lateinit var rotationSlotResolver: RotationSlotResolver
+    @Inject lateinit var wallpaperModeResolver: WallpaperModeResolver
 
     private var screenStateReceiver: BroadcastReceiver? = null
     private var atmosphereDisplayedReceiver: BroadcastReceiver? = null
@@ -144,6 +146,12 @@ class RotationService : Service() {
 
             // Blocks until the first buffer is prepared, so Running is only reported once a wallpaper is ready to apply.
             magazine.start(serviceScope)
+            Log.i(
+                tag,
+                "Rotation ready: " + rotationSlotResolver.current().joinToString { "${it.address} from collection ${it.collectionId}" } +
+                    ", ${appDataStore.getRotationPolicy()}, mode ${appDataStore.getWallpaperMode()} " +
+                    "(effective ${wallpaperModeResolver.effectiveMode()}), zoom fix ${appDataStore.getWallpaperZoomFix()}"
+            )
 
             startNotificationCollector()
 

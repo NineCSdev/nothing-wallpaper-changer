@@ -117,6 +117,11 @@ class RotationCoordinator @Inject constructor(
 
         // Every slot is applied before any refill, so the second screen never waits on a render
         val outcomes = slots.associateWith { applyIfDue(logTag, it) }
+        // A skipped slot has already said why
+        val attempted = outcomes.filterValues { it != null }
+        if (attempted.isNotEmpty()) {
+            Log.i(TAG, "$logTag: " + attempted.entries.joinToString { (slot, outcome) -> "${slot.address} $outcome" })
+        }
         if (outcomes.values.any { it == DeliveryOutcome.SHOWN || it == DeliveryOutcome.DEFERRED }) onApplied()
 
         outcomes.forEach { (slot, outcome) ->
@@ -134,7 +139,11 @@ class RotationCoordinator @Inject constructor(
     /** Null when [slot] is not due or has nothing prepared. A shown image stamps the rotation clock. */
     // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
     private suspend fun applyIfDue(logTag: String, slot: RotationSlot): DeliveryOutcome? {
-        val collection = repository.getCollectionById(slot.collectionId) ?: return null
+        val collection = repository.getCollectionById(slot.collectionId)
+        if (collection == null) {
+            Log.w(TAG, "$logTag: collection ${slot.collectionId} on ${slot.address} no longer exists. Skipping.")
+            return null
+        }
 
         // Read fresh at rotation time: the global policy can have changed since the trigger was armed
         val policy = collection.rotationPolicy.policyOr(appDataStore.getRotationPolicy())
@@ -177,6 +186,7 @@ class RotationCoordinator @Inject constructor(
             return RotationOutcome.NOT_DONE
         }
 
+        Log.i(TAG, "$SWITCH_TAG: showed collection ${collection.id} on ${slot.address}.")
         repository.markWallpaperChanged(collection.id)
         magazine.refillDiskBuffer(slot.screen)
         return RotationOutcome.ROTATED
@@ -196,6 +206,7 @@ class RotationCoordinator @Inject constructor(
             return
         }
 
+        Log.i(TAG, "The engine showed the delivery for collection $deliveredId; advancing.")
         repository.markWallpaperChanged(deliveredId)
 
         rotationSlotResolver.current()

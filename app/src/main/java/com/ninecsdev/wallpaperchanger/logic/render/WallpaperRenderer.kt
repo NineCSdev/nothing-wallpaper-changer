@@ -96,7 +96,7 @@ class WallpaperRenderer @Inject constructor(
             // A canceled render must abort, not be reported as a failed one
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to render $wallpaper for static delivery", e)
+            Log.e(TAG, "Failed to render wallpaper ${wallpaper.id} for static delivery", e)
             null
         }
     }
@@ -111,7 +111,7 @@ class WallpaperRenderer @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to render $wallpaper for atmosphere delivery", e)
+            Log.e(TAG, "Failed to render wallpaper ${wallpaper.id} for atmosphere delivery", e)
             null
         }
     }
@@ -301,8 +301,6 @@ class WallpaperRenderer @Inject constructor(
         val insetY = ParallaxZoom.padInset(targetH)
         val paddedW = targetW + insetX * 2
         val paddedH = targetH + insetY * 2
-
-        Log.d(TAG, "Adding zoom-fix padding: $paddedW x $paddedH with insets $insetX x $insetY")
 
         val padded = createBitmap(paddedW, paddedH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(padded)

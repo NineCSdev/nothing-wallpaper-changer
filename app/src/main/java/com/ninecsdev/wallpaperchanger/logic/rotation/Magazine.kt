@@ -125,7 +125,7 @@ class Magazine @Inject constructor(
             shuffle.images.addAll(images.shuffled())
             shuffle.pointer = -1
             shuffle.cropRule = collection.defaultCropRule
-            Log.d(TAG, "Magazine loaded for $screen: ${shuffle.images.size} items.")
+            Log.d(TAG, "Loaded collection ${collection.id} for $screen: ${shuffle.images.size} images.")
 
             refillLocked(screen, shuffle, reuse = false)
             shuffle.loadedCollectionId.value = collection.id
@@ -184,7 +184,7 @@ class Magazine @Inject constructor(
                 is BufferPreparationResult.Success -> return true
                 is BufferPreparationResult.Failure -> {
                     if (result.definitive) {
-                        Log.w(TAG, "Source definitively unavailable, marking unavailable: ${nextImage.uriString}")
+                        Log.w(TAG, "Marking wallpaper ${nextImage.id} unavailable: its source is definitively gone.")
                         repository.markFileUnavailable(nextImage.fileId)
 
                         images.removeAt(shuffle.pointer)
@@ -192,7 +192,7 @@ class Magazine @Inject constructor(
                         // shifted into this slot instead of skipping it. Empties end at -1 naturally.
                         shuffle.pointer--
                     } else {
-                        Log.w(TAG, "Transient failure loading ${nextImage.uriString}, will retry on a later rotation.")
+                        Log.w(TAG, "Could not prepare wallpaper ${nextImage.id}; it stays in rotation for a later try.")
                     }
                 }
             }
