@@ -455,6 +455,10 @@ fun CollectionImageScreen(
                 onDismiss = dismissPreview,
                 onEdit = onEditWallpaper,
                 onPageChanged = actions::openPreview,
+                onRelink = { wallpaper ->
+                    actions.requestRelink(wallpaper)
+                    onRelinkConfirm()
+                },
                 loadSourceDetails = actions::sourceDetails
             )
         }
@@ -504,7 +508,8 @@ fun CollectionImageScreen(
         )
     }
 
-    if (uiState.relinkTarget != null) {
+    // In the preview the page's own card has already asked, so the picker opens straight away
+    if (uiState.relinkTarget != null && uiState.previewWallpaper == null) {
         ConfirmationOverlay(
             title = stringResource(R.string.relink_dialog_title),
             message = stringResource(R.string.relink_dialog_message),

@@ -26,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -98,6 +99,7 @@ internal fun WallpaperPreviewOverlay(
     onDismiss: () -> Unit,
     onEdit: (WallpaperImage, entryFraming: EditParams?) -> Unit = { _, _ -> },
     onPageChanged: (WallpaperImage) -> Unit = {},
+    onRelink: (WallpaperImage) -> Unit = {},
     loadSourceDetails: suspend (WallpaperImage) -> SourceDetails = { SourceDetails() }
 ) {
     if (wallpapers.isEmpty()) return
@@ -238,6 +240,7 @@ internal fun WallpaperPreviewOverlay(
                     uneditedFraming = uneditedFraming,
                     cropRule = cropRule,
                     loadSourceDetails = loadSourceDetails,
+                    onRelink = { onRelink(wallpaper) },
                     onTap = { closeSheetOr { chromeVisible = !chromeVisible } },
                     onDoubleTap = { focus ->
                         closeSheetOr {
@@ -286,6 +289,7 @@ private fun PreviewPage(
     uneditedFraming: CropRule?,
     cropRule: CropRule,
     loadSourceDetails: suspend (WallpaperImage) -> SourceDetails,
+    onRelink: () -> Unit,
     onTap: () -> Unit,
     onDoubleTap: (Offset) -> Unit,
     onGestureStart: () -> Unit
@@ -337,6 +341,16 @@ private fun PreviewPage(
                     modifier = Modifier.fillMaxSize().then(pageContent)
                 )
             }
+        }
+
+        if (!wallpaper.isAvailable) {
+            PreviewUnavailableCard(
+                onRelink = onRelink,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    // Fades with the backdrop on a drag out, like the chrome
+                    .graphicsLayer { alpha = if (isCurrent) 1f - zoomState.fadeProgress else 1f }
+            )
         }
 
         if (detailsSheet.isShown) {
