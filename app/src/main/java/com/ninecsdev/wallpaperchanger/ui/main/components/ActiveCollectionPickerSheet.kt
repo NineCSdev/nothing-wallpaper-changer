@@ -49,7 +49,7 @@ internal fun ActiveCollectionPickerSheet(
         items = state.collections.map { collection ->
             CollectionPickerItem(
                 id = collection.id,
-                name = collection.resolveDisplayName(context),
+                name = collection.resolveDisplayName(context::getString),
                 previewState = state.previewStates[collection.id] ?: CollectionPreviewState(),
                 isActive = collection.id == state.currentCollectionId,
                 isPinned = collection.isPinned,

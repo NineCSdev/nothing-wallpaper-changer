@@ -2,11 +2,6 @@
     <string name="app_name" translatable="false">NWall</string>
 
     <!-- Service status strings for notifications-->
-    <string name="status_running">Service is RUNNING</string>
-    <string name="status_stopped">Service is STOPPED</string>
-    <string name="status_disabled_power">Service disabled (Power Save Mode)</string>
-    <string name="status_disabled_folder">Service disabled (No collection selected)</string>
-    <string name="status_loading">Loading…</string>
     <string name="notification_channel_name">Wallpaper Service Status</string>
     <string name="notification_initializing">Initializing…</string>
     <string name="notification_cycling">Cycling: %1$s</string>
@@ -27,7 +22,6 @@
     <string name="cd_delete_wallpapers">Delete wallpapers</string>
     <string name="cd_exit_selection">Exit selection</string>
     <string name="cd_selected">Selected</string>
-    <string name="cd_sync">Sync</string>
     <string name="cd_close">Close</string>
     <string name="cd_save">Save</string>
     <string name="cd_setting_information">Setting information</string>
@@ -381,8 +375,6 @@
     <string name="media_access_banner_action">GRANT</string>
 
     <!-- Copy/move between collections -->
-    <string name="cd_copy_wallpapers">Copy to another collection</string>
-    <string name="cd_move_wallpapers">Move to another collection</string>
     <string name="cd_selection_more">More actions</string>
     <string name="selection_menu_copy">COPY</string>
     <string name="selection_menu_move">MOVE</string>

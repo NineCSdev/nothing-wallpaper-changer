@@ -286,7 +286,7 @@ private fun EditCardHeader(
             EditableTitle(
                 nameText = nameText,
                 canRename = !collection.isFavorites,
-                staticName = collection.resolveDisplayName(LocalContext.current),
+                staticName = collection.resolveDisplayName(LocalContext.current::getString),
                 onNameChange = onNameChange,
                 onNameCommit = onNameCommit
             )

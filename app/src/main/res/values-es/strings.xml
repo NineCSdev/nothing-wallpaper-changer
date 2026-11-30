@@ -1,10 +1,5 @@
 <resources>
     <!-- Service status strings for notifications-->
-    <string name="status_running">El servicio está ACTIVO</string>
-    <string name="status_stopped">El servicio está PARADO</string>
-    <string name="status_disabled_power">Servicio deshabilitado (Ahorro de batería)</string>
-    <string name="status_disabled_folder">Servicio deshabilitado (Ninguna colección seleccionada)</string>
-    <string name="status_loading">Cargando…</string>
     <string name="notification_channel_name">ESTADO DEL SERVICIO</string>
     <string name="notification_initializing">Inicializando…</string>
     <string name="notification_cycling">Rotando: %1$s</string>
@@ -25,7 +20,6 @@
     <string name="cd_delete_wallpapers">Eliminar fondo de pantalla</string>
     <string name="cd_exit_selection">Salir de la selección</string>
     <string name="cd_selected">Seleccionado</string>
-    <string name="cd_sync">Sincronizar</string>
     <string name="cd_close">Cerrar</string>
     <string name="cd_save">Guardar</string>
     <string name="cd_setting_information">Informacion de la configuración</string>
@@ -382,8 +376,6 @@
     <string name="media_access_banner_action">PERMITIR</string>
 
     <!-- Copiar/mover entre colecciones -->
-    <string name="cd_copy_wallpapers">Copiar a otra colección</string>
-    <string name="cd_move_wallpapers">Mover a otra colección</string>
     <string name="cd_selection_more">Más acciones</string>
     <string name="selection_menu_copy">COPIAR</string>
     <string name="selection_menu_move">MOVER</string>

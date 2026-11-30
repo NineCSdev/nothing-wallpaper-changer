@@ -1,6 +1,5 @@
 package com.ninecsdev.wallpaperchanger.model
 
-import android.content.Context
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -66,7 +65,7 @@ data class WallpaperCollection(
 fun List<WallpaperCollection>.pinnedFirst(): List<WallpaperCollection> = sortedByDescending { it.isPinned }
 
 /** Favourites ignores the stored name and resolves a localized string, so it follows the app language. */
-fun WallpaperCollection.resolveDisplayName(context: Context): String = resolveCollectionDisplayName(context, name, isFavorites)
+fun WallpaperCollection.resolveDisplayName(getString: (Int) -> String): String = resolveCollectionDisplayName(getString, name, isFavorites)
 
-fun resolveCollectionDisplayName(context: Context, name: String, isFavorites: Boolean): String =
-    if (isFavorites) context.getString(R.string.favorites_collection_name) else name
+fun resolveCollectionDisplayName(getString: (Int) -> String, name: String, isFavorites: Boolean): String =
+    if (isFavorites) getString(R.string.favorites_collection_name) else name

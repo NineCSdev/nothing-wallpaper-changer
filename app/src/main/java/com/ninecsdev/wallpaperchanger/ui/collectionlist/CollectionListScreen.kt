@@ -164,7 +164,7 @@ fun CollectionListScreen(
                                 onEdit = { onEditCollection(collection.id) }
                             ) { onLongClick ->
                                 CollectionGridItem(
-                                    name = collection.resolveDisplayName(LocalContext.current),
+                                    name = collection.resolveDisplayName(LocalContext.current::getString),
                                     state = uiState.previewStates[collection.id]
                                         ?: CollectionPreviewState(),
                                     onClick = { onCollectionClick(collection.id) },

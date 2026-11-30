@@ -253,7 +253,7 @@ fun CollectionImageScreen(
                             )
                         } else {
                             val title = resolveCollectionDisplayName(
-                                LocalContext.current, uiState.collectionName, uiState.isFavoritesCollection
+                                LocalContext.current::getString, uiState.collectionName, uiState.isFavoritesCollection
                             )
                             Text(
                                 text = title.uppercase(),

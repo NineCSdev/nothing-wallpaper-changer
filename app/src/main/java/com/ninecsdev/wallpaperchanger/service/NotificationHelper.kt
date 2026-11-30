@@ -97,7 +97,7 @@ class NotificationHelper @Inject constructor(
 
     // Blank is unreachable in practice (startup aborts without an assigned collection); the fallback keeps the mapping total.
     private fun displayNameOf(label: CollectionLabel?): String =
-        label?.let { resolveCollectionDisplayName(context, it.name, it.isFavorites) }
+        label?.let { resolveCollectionDisplayName(context::getString, it.name, it.isFavorites) }
             ?.takeIf { it.isNotBlank() }
             ?: context.getString(R.string.notification_active_collection_fallback)
 

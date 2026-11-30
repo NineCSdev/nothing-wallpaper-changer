@@ -114,7 +114,7 @@ private fun SingleContent(
     row: CollectionRow?,
     onChangeCollection: (WallpaperDestination) -> Unit
 ) {
-    val displayName = row?.collection?.resolveDisplayName(LocalContext.current)
+    val displayName = row?.collection?.resolveDisplayName(LocalContext.current::getString)
         ?: stringResource(R.string.label_select_collection)
 
     Row(
@@ -172,7 +172,7 @@ private fun SplitContent(
             ScreenRow(
                 icon = row.target.icon,
                 label = stringResource(row.target.labelRes),
-                name = row.collection.resolveDisplayName(context).uppercase(),
+                name = row.collection.resolveDisplayName(context::getString).uppercase(),
                 isFront = row.target == frontTarget,
                 onSelect = { frontTarget = row.target },
                 onChange = { onChangeCollection(row.target) }
