@@ -29,10 +29,10 @@ if (!canSignRelease && gradle.startParameter.taskNames.any { it.contains("releas
     )
 }
 
-val verMajor = 0
-val verMinor = 4
-val verPatch = 1
-val verBuild = 4
+val verMajor = 1
+val verMinor = 0
+val verPatch = 0
+val verBuild = 0
 
 plugins {
     alias(libs.plugins.android.application)
@@ -54,7 +54,6 @@ android {
 
         versionCode = verMajor * 1_000_000 + verMinor * 10_000 + verPatch * 100 + verBuild
         versionName = "${verMajor}.${verMinor}.${verPatch}"
-        versionNameSuffix = "-beta"
     }
 
     signingConfigs {
@@ -102,6 +101,13 @@ android {
 
     testOptions {
         unitTests.isReturnDefaultValues = true
+    }
+
+    lint {
+        // Button labels are capitalized on purpose, to match the rest of the UI.
+        disable += "ButtonCase"
+        error += "UnusedResources"
+        baseline = file("lint-baseline.xml")
     }
 }
 
