@@ -5,9 +5,11 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.ninecsdev.wallpaperchanger.model.ClockShade
 import com.ninecsdev.wallpaperchanger.model.RotationPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.BatterySaverPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
@@ -36,6 +38,9 @@ private val KEY_KEEP_LOCAL_COPIES = booleanPreferencesKey("keep_local_copies")
 private val KEY_ROTATION_POLICY = stringPreferencesKey("rotation_policy")
 private val KEY_SKIP_ON_DND = booleanPreferencesKey("skip_on_dnd")
 private val KEY_SETUP_SEEN = booleanPreferencesKey("setup_seen")
+private val KEY_CLOCK_SHADE_ENABLED = booleanPreferencesKey("clock_shade_enabled")
+private val KEY_CLOCK_SHADE_X = floatPreferencesKey("clock_shade_x")
+private val KEY_CLOCK_SHADE_Y = floatPreferencesKey("clock_shade_y")
 
 /** The user's settings: what they chose, as distinct from the [WallpaperRecordStore]'s record of what happened. */
 @Singleton
@@ -120,6 +125,15 @@ class AppDataStore @Inject constructor(
     fun skipOnDndFlow(): Flow<Boolean> =
         settingFlow(KEY_SKIP_ON_DND, false)
 
+    fun clockShadeFlow(): Flow<ClockShade> =
+        safeData.map { prefs ->
+            ClockShade(
+                enabled = prefs[KEY_CLOCK_SHADE_ENABLED] ?: false,
+                x = prefs[KEY_CLOCK_SHADE_X] ?: ClockShade.DEFAULT_X,
+                y = prefs[KEY_CLOCK_SHADE_Y] ?: ClockShade.DEFAULT_Y
+            )
+        }.distinctUntilChanged()
+
     suspend fun shouldRevertToDefault(): Boolean =
         revertToDefaultFlow().first()
 
@@ -158,6 +172,9 @@ class AppDataStore @Inject constructor(
 
     suspend fun getSkipOnDnd(): Boolean =
         skipOnDndFlow().first()
+
+    suspend fun getClockShade(): ClockShade =
+        clockShadeFlow().first()
 
     suspend fun isSetupSeen(): Boolean =
         settingFlow(KEY_SETUP_SEEN, false).first()
@@ -206,4 +223,14 @@ class AppDataStore @Inject constructor(
 
     suspend fun setSetupSeen() =
         set(KEY_SETUP_SEEN, true)
+
+    suspend fun setClockShadeEnabled(enabled: Boolean) =
+        set(KEY_CLOCK_SHADE_ENABLED, enabled)
+
+    suspend fun setClockShadePosition(x: Float, y: Float) {
+        dataStore.edit { prefs ->
+            prefs[KEY_CLOCK_SHADE_X] = x.coerceIn(0f, 1f)
+            prefs[KEY_CLOCK_SHADE_Y] = y.coerceIn(0f, 1f)
+        }
+    }
 }

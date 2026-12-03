@@ -94,6 +94,7 @@ data class BackupMembership(
     val editZoom: Float? = null,
     val editOffsetX: Float? = null,
     val editOffsetY: Float? = null,
+    val clockShadeOff: Boolean = false,
     val manuallyAdded: Boolean = false,
     val isDefault: Boolean = false,
     val addedAt: Long = 0
@@ -108,6 +109,7 @@ data class BackupExclusion(
     val editZoom: Float? = null,
     val editOffsetX: Float? = null,
     val editOffsetY: Float? = null,
+    val clockShadeOff: Boolean = false,
     val excludedAt: Long = 0
 )
 
@@ -129,7 +131,10 @@ data class BackupSettings(
     val wallpaperMode: String? = null,
     val keepLocalCopies: Boolean? = null,
     val rotationPolicy: String? = null,
-    val skipOnDnd: Boolean? = null
+    val skipOnDnd: Boolean? = null,
+    val clockShadeEnabled: Boolean? = null,
+    val clockShadeX: Float? = null,
+    val clockShadeY: Float? = null
 )
 
 internal fun BackupManifest.listedCollections(): Set<Int> = collections.indices.filterTo(mutableSetOf()) { collections[it].appRole != AppCollectionRole.DEFAULTS.name }

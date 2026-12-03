@@ -139,7 +139,7 @@ class SettingsViewModel @Inject constructor(
 
     // Null until every settings flow has emitted, so no default flashes or animates to the persisted value.
     // TODO tests: see vault note tests/ui-state-loading.md
-    private val settingsState: Flow<SettingsUiState> = combine(
+    private val coreSettingsState: Flow<SettingsUiState> = combine(
         appDataStore.screenOffDelayFlow(),
         appDataStore.startOnBootFlow(),
         appDataStore.compressionQualityHighFlow(),
@@ -167,6 +167,9 @@ class SettingsViewModel @Inject constructor(
             appVersion = appVersion
         )
     }
+
+    private val settingsState: Flow<SettingsUiState> =
+        coreSettingsState.combine(appDataStore.clockShadeFlow()) { state, shade -> state.copy(clockShadeEnabled = shade.enabled) }
 
     // Merged into the state after it has its own initial value, never folded into the combine above
     private val storage = MutableStateFlow<StorageBreakdown?>(null)
@@ -237,6 +240,13 @@ class SettingsViewModel @Inject constructor(
 
     override fun setWallpaperDestination(destination: WallpaperDestination) {
         viewModelScope.launch { appDataStore.setWallpaperDestination(destination) }
+    }
+
+    override fun setClockShadeEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            appDataStore.setClockShadeEnabled(enabled)
+            atmosphereTransition.reconcile()
+        }
     }
 
     override fun setWallpaperZoomFix(zoomFix: WallpaperZoomFix) {

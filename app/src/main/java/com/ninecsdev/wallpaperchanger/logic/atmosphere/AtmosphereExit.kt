@@ -78,7 +78,7 @@ class AtmosphereExit @Inject constructor(
         cropRule: CropRule,
         description: String
     ): Boolean {
-        val rendered = renderer.renderForStatic(wallpaper, cropRule) ?: return false
+        val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = true) ?: return false
         return try {
             setToBothScreens(rendered).also { applied ->
                 if (applied) {

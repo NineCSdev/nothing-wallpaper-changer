@@ -82,10 +82,11 @@ private data class MembershipDraft(
     val uri: String,
     val sourceType: SourceType,
     val fileId: Long? = null,
-    val editParams: EditParams? = null
+    val editParams: EditParams? = null,
+    val clockShadeOff: Boolean = false
 )
 
-private fun WallpaperImage.asDraft() = MembershipDraft(uriString, sourceType, fileId, editParams)
+private fun WallpaperImage.asDraft() = MembershipDraft(uriString, sourceType, fileId, editParams, clockShadeOff)
 
 private fun List<Pair<String, SourceType>>.asDrafts() = map { (uri, sourceType) -> MembershipDraft(uri, sourceType) }
 
@@ -293,6 +294,7 @@ class WallpaperRepository @Inject constructor(
                         // One round trip per unregistered file
                         fileId = draft.fileId ?: dao.getOrCreateFile(draft.uri, draft.sourceType, now),
                         editParams = draft.editParams,
+                        clockShadeOff = draft.clockShadeOff,
                         isManuallyAdded = isManuallyAdded,
                         addedAt = now
                     )
@@ -323,6 +325,7 @@ class WallpaperRepository @Inject constructor(
                                     collectionId = collectionId,
                                     uriString = it.uriString,
                                     editParams = it.editParams,
+                                    clockShadeOff = it.clockShadeOff,
                                     excludedAt = now
                                 )
                             }
@@ -711,17 +714,15 @@ class WallpaperRepository @Inject constructor(
         val added = database.withTransaction {
             val exclusions = dao.getExclusionsForCollection(collectionId)
             val excludedUris: Set<String>
-            val restoredEdits: Map<String, EditParams>
+            val restored: Map<String, FolderExclusion>
 
             if (restoreExclusions) {
                 dao.deleteExclusionsForCollection(collectionId)
                 excludedUris = emptySet()
-                restoredEdits = exclusions
-                    .mapNotNull { exclusion -> exclusion.editParams?.let { exclusion.uriString to it } }
-                    .toMap()
+                restored = exclusions.associateBy { it.uriString }
             } else {
                 excludedUris = exclusions.map { it.uriString }.toSet()
-                restoredEdits = emptyMap()
+                restored = emptyMap()
             }
 
             val existing = dao.getFolderImagesForCollection(collectionId)
@@ -730,7 +731,14 @@ class WallpaperRepository @Inject constructor(
 
             linkMemberships(
                 collectionId,
-                newUris.map { MembershipDraft(it, SourceType.FOLDER_DOC, editParams = restoredEdits[it]) },
+                newUris.map { uri ->
+                    MembershipDraft(
+                        uri,
+                        SourceType.FOLDER_DOC,
+                        editParams = restored[uri]?.editParams,
+                        clockShadeOff = restored[uri]?.clockShadeOff ?: false
+                    )
+                },
                 isManuallyAdded = false
             )
             newUris.size
@@ -900,5 +908,9 @@ class WallpaperRepository @Inject constructor(
 
     suspend fun resetWallpaperEdit(wallpaper: WallpaperImage) {
         dao.updateWallpaperEdit(wallpaper.id, null, null, null)
+    }
+
+    suspend fun setClockShadeOff(wallpaper: WallpaperImage, off: Boolean) {
+        dao.updateClockShadeOff(wallpaper.id, off)
     }
 }

@@ -47,6 +47,7 @@ data class SettingsUiState(
     val hasAtmosphereSource: Boolean = false,
     val hasCollectionPerScreen: Boolean = false,
     val wallpaperZoomFix: WallpaperZoomFix = WallpaperZoomFix.OFF,
+    val clockShadeEnabled: Boolean = false,
     val compressionQualityHigh: Int = 95,
     val compressionQualityLow: Int = 80,
     val keepLocalCopies: Boolean = false,

@@ -96,6 +96,7 @@ class DiagnosticReport @Inject constructor(
             appendLine("Wallpaper mode: desired ${appDataStore.getWallpaperMode()}, effective ${wallpaperModeResolver.effectiveMode()}")
             appendLine("Destination: set $destination, effective ${effectiveDestination(destination, lock?.id, home?.id)}")
             appendLine("Zoom fix: ${appDataStore.getWallpaperZoomFix()}")
+            appendLine("Clock shade: ${appDataStore.getClockShade()}")
             appendLine("Rotation: ${appDataStore.getRotationPolicy()}")
             appendLine("Battery saver policy: ${appDataStore.getBatterySaverPolicy()}, skip on DND: ${appDataStore.getSkipOnDnd()}")
             appendLine("Battery optimization exempt: ${power.isIgnoringBatteryOptimizations(appContext.packageName)}")

@@ -202,12 +202,17 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
-        /** v6 → v7: the single active flag becomes one assignment per screen, both starting on the active collection. */
+        /**
+         * v6 → v7: the single active flag becomes one assignment per screen, both starting on the active collection,
+         * and memberships (and the exclusions that restore them) gain the clock shade opt-out.
+         */
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE collections RENAME COLUMN isActive TO isLockCollection")
                 db.execSQL("ALTER TABLE collections ADD COLUMN isHomeCollection INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("UPDATE collections SET isHomeCollection = isLockCollection")
+                db.execSQL("ALTER TABLE wallpapers ADD COLUMN clockShadeOff INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE folder_exclusions ADD COLUMN clockShadeOff INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

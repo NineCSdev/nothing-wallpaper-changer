@@ -16,6 +16,7 @@ import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.RenderedAtmosphere
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.SeedExtractor
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.VertexInfo
+import com.ninecsdev.wallpaperchanger.model.ClockShade
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
@@ -29,9 +30,10 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Renders a wallpaper for a destination mode: decode, edit transform or crop rule, then the framing that
- * mode needs. Edit params bypass the collection's [CropRule]. The mode is named by the entry point, never
- * resolved here, because a source rendered for the system picker precedes the engine going live.
+ * Renders a wallpaper for a destination mode: decode, edit transform or crop rule, the framing that
+ * mode needs, then the [ClockShade] when the render reaches the lock screen. Edit params bypass the
+ * collection's [CropRule]. The mode is named by the entry point, never resolved here, because a source
+ * rendered for the system picker precedes the engine going live.
  */
 @Singleton
 class WallpaperRenderer @Inject constructor(
@@ -76,22 +78,29 @@ class WallpaperRenderer @Inject constructor(
     }
 
     /**
-     * Names what a render of [wallpaper] depends on (image, edit, crop rule, zoom fix), so two renders can be
-     * compared without decoding anything. The part before the first `|` names the image.
+     * Names what a render of [wallpaper] depends on (image, edit, crop rule, zoom fix, clock shade), so two
+     * renders can be compared without decoding anything. The part before the first `|` names the image.
      */
-    suspend fun renderKey(wallpaper: WallpaperImage, cropRule: CropRule): String {
+    suspend fun renderKey(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean = true): String {
         val edit = wallpaper.editParams
         val editKey = if (edit == null) "none" else "${edit.zoom},${edit.offsetX},${edit.offsetY}"
-        return "${wallpaper.id}|$editKey|$cropRule|${appDataStore.getWallpaperZoomFix().name}"
+        val shadeKey = clockShadeFor(wallpaper, onLock)?.let { "${it.x},${it.y}" } ?: "none"
+        return "${wallpaper.id}|$editKey|$cropRule|${appDataStore.getWallpaperZoomFix().name}|$shadeKey"
+    }
+
+    /** Null when the render gets no shade: switched off, opted out, or not reaching the lock screen. */
+    private suspend fun clockShadeFor(wallpaper: WallpaperImage, onLock: Boolean): ClockShade? {
+        if (!onLock || wallpaper.clockShadeOff) return null
+        return appDataStore.getClockShade().takeIf { it.enabled }
     }
 
     /**
      * The caller owns the bitmap and must recycle it. Returns pixels rather than a file because
-     * callers need them for `setBitmap`.
+     * callers need them for `setBitmap`. [onLock]: the write includes the lock screen, so it gets the clock shade.
      */
-    suspend fun renderForStatic(wallpaper: WallpaperImage, cropRule: CropRule): Bitmap? {
+    suspend fun renderForStatic(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean): Bitmap? {
         return try {
-            renderStatic(wallpaper, cropRule)
+            renderStatic(wallpaper, cropRule, onLock)
         } catch (e: CancellationException) {
             // A canceled render must abort, not be reported as a failed one
             throw e
@@ -117,9 +126,13 @@ class WallpaperRenderer @Inject constructor(
     }
 
     /** [renderScreenFitted] plus static framing. Failures propagate so callers can classify them. */
-    internal suspend fun renderStatic(wallpaper: WallpaperImage, cropRule: CropRule): Bitmap? {
+    internal suspend fun renderStatic(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean): Bitmap? {
         val screenBitmap = renderScreenFitted(wallpaper, cropRule) ?: return null
-        return frameAndRecycle(screenBitmap, framing(WallpaperMode.STATIC))
+        val framing = framing(WallpaperMode.STATIC)
+        val visible = visibleWindow(screenBitmap.width, screenBitmap.height, framing, WallpaperMode.STATIC)
+        val framed = frameAndRecycle(screenBitmap, framing)
+        clockShadeFor(wallpaper, onLock)?.let { ClockShadeSpot.draw(Canvas(framed), visible, it) }
+        return framed
     }
 
     /**
@@ -133,10 +146,27 @@ class WallpaperRenderer @Inject constructor(
         val screenBitmap = renderScreenFitted(wallpaper, cropRule) ?: return null
         val framing = framing(WallpaperMode.ATMOSPHERE)
         val seeds = seedExtractor.extract(screenBitmap)
-        return RenderedAtmosphere(
-            bitmap = frameAndRecycle(screenBitmap, framing),
-            seeds = anchorsWithin(seeds, framing)
-        )
+        val framed = frameAndRecycle(screenBitmap, framing)
+        // The engine shows the photo only in the lock state, so the shade never reaches the home screen
+        clockShadeFor(wallpaper, onLock = true)?.let {
+            ClockShadeSpot.draw(Canvas(framed), visibleWindow(framed.width, framed.height, framing, WallpaperMode.ATMOSPHERE), it)
+        }
+        return RenderedAtmosphere(bitmap = framed, seeds = anchorsWithin(seeds, framing))
+    }
+
+    /** Where the panel's view falls in the delivered bitmap, given the screen-fitted size it was framed from.*/
+    private fun visibleWindow(width: Int, height: Int, framing: Framing, mode: WallpaperMode): RectF = when {
+        framing == Framing.PAD_BLURRED || framing == Framing.PAD_EDGE -> {
+            val insetX = ParallaxZoom.padInset(width).toFloat()
+            val insetY = ParallaxZoom.padInset(height).toFloat()
+            RectF(insetX, insetY, insetX + width, insetY + height)
+        }
+        mode == WallpaperMode.STATIC -> {
+            val insetX = ParallaxZoom.cropInset(width).toFloat()
+            val insetY = ParallaxZoom.cropInset(height).toFloat()
+            RectF(insetX, insetY, width - insetX, height - insetY)
+        }
+        else -> RectF(0f, 0f, width.toFloat(), height.toFloat())
     }
 
     /**

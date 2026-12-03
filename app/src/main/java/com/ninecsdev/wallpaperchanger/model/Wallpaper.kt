@@ -9,8 +9,8 @@ import androidx.room.PrimaryKey
 
 /**
  * Join row linking a [WallpaperFile] to a [WallpaperCollection]: one membership, read through
- * [WallpaperImage]. Each membership carries its own [editParams]; re-adding the same file to a
- * collection is a no-op. [isDefault] marks the hidden membership that is the global
+ * [WallpaperImage]. Each membership carries its own [editParams] and [clockShadeOff]; re-adding
+ * the same file to a collection is a no-op. [isDefault] marks the hidden membership that is the global
  * default wallpaper.
  */
 @Entity(
@@ -41,6 +41,7 @@ data class Wallpaper(
     val collectionId: Long,
     val fileId: Long,
     @Embedded val editParams: EditParams? = null,
+    @ColumnInfo(defaultValue = "0") val clockShadeOff: Boolean = false,
     val isManuallyAdded: Boolean = false,
     val isDefault: Boolean = false,
     val addedAt: Long = System.currentTimeMillis()

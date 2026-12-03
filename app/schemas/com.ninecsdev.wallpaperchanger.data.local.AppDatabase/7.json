@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 7,
-    "identityHash": "08a4b11f788f5228bcf04f4c04277ed5",
+    "identityHash": "cf9bb7faecdeaaab329f36ac1f574174",
     "entities": [
       {
         "tableName": "collections",
@@ -182,7 +182,7 @@
       },
       {
         "tableName": "wallpapers",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `collectionId` INTEGER NOT NULL, `fileId` INTEGER NOT NULL, `isManuallyAdded` INTEGER NOT NULL, `isDefault` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `editZoom` REAL, `editOffsetX` REAL, `editOffsetY` REAL, FOREIGN KEY(`collectionId`) REFERENCES `collections`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`fileId`) REFERENCES `wallpaper_files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `collectionId` INTEGER NOT NULL, `fileId` INTEGER NOT NULL, `clockShadeOff` INTEGER NOT NULL DEFAULT 0, `isManuallyAdded` INTEGER NOT NULL, `isDefault` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `editZoom` REAL, `editOffsetX` REAL, `editOffsetY` REAL, FOREIGN KEY(`collectionId`) REFERENCES `collections`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`fileId`) REFERENCES `wallpaper_files`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -201,6 +201,13 @@
             "columnName": "fileId",
             "affinity": "INTEGER",
             "notNull": true
+          },
+          {
+            "fieldPath": "clockShadeOff",
+            "columnName": "clockShadeOff",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
             "fieldPath": "isManuallyAdded",
@@ -299,7 +306,7 @@
       },
       {
         "tableName": "folder_exclusions",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `collectionId` INTEGER NOT NULL, `uri` TEXT NOT NULL, `excludedAt` INTEGER NOT NULL, `editZoom` REAL, `editOffsetX` REAL, `editOffsetY` REAL, FOREIGN KEY(`collectionId`) REFERENCES `collections`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `collectionId` INTEGER NOT NULL, `uri` TEXT NOT NULL, `clockShadeOff` INTEGER NOT NULL DEFAULT 0, `excludedAt` INTEGER NOT NULL, `editZoom` REAL, `editOffsetX` REAL, `editOffsetY` REAL, FOREIGN KEY(`collectionId`) REFERENCES `collections`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -318,6 +325,13 @@
             "columnName": "uri",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "clockShadeOff",
+            "columnName": "clockShadeOff",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
           },
           {
             "fieldPath": "excludedAt",
@@ -385,7 +399,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '08a4b11f788f5228bcf04f4c04277ed5')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'cf9bb7faecdeaaab329f36ac1f574174')"
     ]
   }
 }

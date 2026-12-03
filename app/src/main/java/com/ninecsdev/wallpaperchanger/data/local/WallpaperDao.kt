@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.Flow
 /** Every query returning [WallpaperImage] builds on this so the column list cannot drift. */
 private const val SELECT_WALLPAPER_IMAGES = """
     SELECT w.id, w.collectionId, w.fileId, f.uri, f.sourceType, f.isAvailable,
-           w.editZoom, w.editOffsetX, w.editOffsetY, w.isManuallyAdded, w.addedAt, w.isDefault
+           w.editZoom, w.editOffsetX, w.editOffsetY, w.clockShadeOff, w.isManuallyAdded, w.addedAt, w.isDefault
     FROM wallpapers w JOIN wallpaper_files f ON w.fileId = f.id
 """
 
@@ -277,6 +277,9 @@ abstract class WallpaperDao {
         offsetX: Float?,
         offsetY: Float?
     )
+
+    @Query("UPDATE wallpapers SET clockShadeOff = :off WHERE id = :wallpaperId")
+    abstract suspend fun updateClockShadeOff(wallpaperId: Long, off: Boolean)
 
     @Transaction
     open suspend fun deleteImagesByIds(ids: List<Long>) {

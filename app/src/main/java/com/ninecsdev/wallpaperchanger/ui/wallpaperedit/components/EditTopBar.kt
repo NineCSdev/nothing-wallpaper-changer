@@ -40,6 +40,8 @@ internal fun EditTopBar(
     onToggleControls: () -> Unit,
     onFitHeight: () -> Unit,
     modifier: Modifier = Modifier,
+    clockShadeOn: Boolean? = null,
+    onToggleClockShade: () -> Unit = {},
 ) {
     val canResetSaved = !canUndo && hasSavedEdits
     val resetEnabled = canUndo || canResetSaved
@@ -95,6 +97,20 @@ internal fun EditTopBar(
                             else -> stringResource(R.string.cd_reset_edit)
                         },
                         tint = NothingWhite,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            // Null while the shade is off app-wide: there is nothing to toggle per image
+            if (clockShadeOn != null) {
+                IconButton(onClick = onToggleClockShade) {
+                    Icon(
+                        painter = painterResource(R.drawable.icon_clock_shade),
+                        contentDescription = stringResource(
+                            if (clockShadeOn) R.string.cd_clock_shade_turn_off else R.string.cd_clock_shade_turn_on
+                        ),
+                        tint = if (clockShadeOn) NothingWhite else NothingWhite.copy(alpha = 0.5f),
                         modifier = Modifier.size(24.dp)
                     )
                 }

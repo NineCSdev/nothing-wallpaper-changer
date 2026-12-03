@@ -46,6 +46,7 @@ import com.ninecsdev.wallpaperchanger.ui.settings.components.SettingsPanelGroup
 import com.ninecsdev.wallpaperchanger.ui.settings.components.SettingsSegmentedSelector
 import com.ninecsdev.wallpaperchanger.ui.settings.components.StorageUsageRow
 import com.ninecsdev.wallpaperchanger.ui.settings.components.WallpaperZoomFixSelector
+import com.ninecsdev.wallpaperchanger.ui.settings.components.ClockShadeRow
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
@@ -62,6 +63,7 @@ fun SettingsScreen(
     onSetAtmosphere: () -> Unit,
     onSplitCollections: () -> Unit,
     onOpenBackup: () -> Unit,
+    onPlaceClockShade: () -> Unit,
     onSaveDiagnostics: () -> Unit
 ) {
     Scaffold(
@@ -202,6 +204,12 @@ fun SettingsScreen(
                         selected = uiState.wallpaperZoomFix,
                         onZoomFixChange = actions::setWallpaperZoomFix
                     )
+
+                    ClockShadeRow(
+                        enabled = uiState.clockShadeEnabled,
+                        onEnabledChange = actions::setClockShadeEnabled,
+                        onPlace = onPlaceClockShade
+                    )
                 }
 
                 SettingsPanel(label = stringResource(R.string.settings_section_storage)) {
@@ -300,6 +308,7 @@ fun SettingsScreenPreview() {
             onSetAtmosphere = {},
             onSplitCollections = {},
             onOpenBackup = {},
+            onPlaceClockShade = {},
             onSaveDiagnostics = {}
         )
     }
@@ -315,6 +324,7 @@ private object PreviewSettingsActions : SettingsActions {
     override fun setWallpaperMode(mode: WallpaperMode) {}
     override fun mergeScreenCollections() {}
     override fun setWallpaperZoomFix(zoomFix: WallpaperZoomFix) {}
+    override fun setClockShadeEnabled(enabled: Boolean) {}
     override fun setCompressionQualityHigh(quality: Int) {}
     override fun setCompressionQualityLow(quality: Int) {}
     override fun setKeepLocalCopies(enabled: Boolean) {}

@@ -94,7 +94,7 @@ class WallpaperDelivery @Inject constructor(
 
         warnIfDesiringAtmosphere("applyWallpaper")
 
-        val rendered = renderer.renderForStatic(wallpaper, cropRule) ?: return@withContext false
+        val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = address != WallpaperDestination.HOME) ?: return@withContext false
 
         return@withContext try {
             WallpaperManager.getInstance(appContext).setBitmap(

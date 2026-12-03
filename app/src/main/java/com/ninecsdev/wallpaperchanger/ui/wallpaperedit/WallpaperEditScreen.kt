@@ -39,9 +39,11 @@ import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import com.ninecsdev.wallpaperchanger.logic.render.computeEditTransform
 import com.ninecsdev.wallpaperchanger.logic.render.computeLayerTransform
+import com.ninecsdev.wallpaperchanger.model.ClockShade
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberOriginalRequest
+import com.ninecsdev.wallpaperchanger.ui.components.ClockShadeOverlay
 import com.ninecsdev.wallpaperchanger.ui.designsystem.ConfirmationOverlay
 import com.ninecsdev.wallpaperchanger.ui.designsystem.ProcessingOverlay
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
@@ -69,7 +71,7 @@ import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.components.matchesEditPar
 @Composable
 fun WallpaperEditScreen(
     uiState: WallpaperEditUiState,
-    onSave: (zoom: Float, offsetX: Float, offsetY: Float) -> Unit,
+    onSave: (zoom: Float, offsetX: Float, offsetY: Float, clockShadeOff: Boolean) -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -81,6 +83,9 @@ fun WallpaperEditScreen(
 
     // Saved params the current values are compared against (dirty check) and the undo floor
     var baseline by remember { mutableStateOf(EditParams(zoom = 1f, offsetX = 0f, offsetY = 0f)) }
+    // Kept out of the undo history: it is a switch, not a framing
+    var clockShadeOff by remember { mutableStateOf(false) }
+    var baselineClockShadeOff by remember { mutableStateOf(false) }
     val history = remember { EditHistory() }
 
     var showControls by remember { mutableStateOf(false) }
@@ -96,6 +101,8 @@ fun WallpaperEditScreen(
             offsetY = coerceOffset(saved.offsetY)
             baseline = saved.copy(zoom = zoom, offsetX = offsetX, offsetY = offsetY)
             history.reset(baseline)
+            clockShadeOff = wp.clockShadeOff
+            baselineClockShadeOff = wp.clockShadeOff
         }
     }
 
@@ -112,7 +119,7 @@ fun WallpaperEditScreen(
     }
 
     val hasUnsavedChanges = wallpaper != null &&
-        !matchesEditParams(baseline, zoom, offsetX, offsetY)
+        (!matchesEditParams(baseline, zoom, offsetX, offsetY) || clockShadeOff != baselineClockShadeOff)
     val isSaveEnabled = hasUnsavedChanges && !uiState.isSaving
 
     val currentParams = { EditParams(zoom = zoom, offsetX = offsetX, offsetY = offsetY) }
@@ -146,13 +153,16 @@ fun WallpaperEditScreen(
             canUndo = canUndo,
             isSaveEnabled = isSaveEnabled,
             showControls = showControls,
+            clockShade = uiState.clockShade,
+            clockShadeOff = clockShadeOff,
+            onToggleClockShade = { clockShadeOff = !clockShadeOff },
             onZoomChange = setZoom,
             onOffsetXChange = setOffsetX,
             onOffsetYChange = setOffsetY,
             onGestureTransform = onGestureTransform,
             onCommitEdit = commitEdit,
             onToggleControls = { showControls = !showControls },
-            onSave = { onSave(zoom, offsetX, offsetY) },
+            onSave = { onSave(zoom, offsetX, offsetY, clockShadeOff) },
             onUndo = undoEdit,
             onReset = onReset,
             onBack = guardedBack
@@ -303,6 +313,9 @@ private fun WallpaperEditContent(
     canUndo: Boolean,
     isSaveEnabled: Boolean,
     showControls: Boolean,
+    clockShade: ClockShade?,
+    clockShadeOff: Boolean,
+    onToggleClockShade: () -> Unit,
     onZoomChange: (Float) -> Unit,
     onOffsetXChange: (Float) -> Unit,
     onOffsetYChange: (Float) -> Unit,
@@ -371,11 +384,16 @@ private fun WallpaperEditContent(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (clockShade != null && !clockShadeOff) {
+            ClockShadeOverlay(x = clockShade.x, y = clockShade.y, modifier = Modifier.fillMaxSize())
+        }
+
         EditTopBar(
             isDefaultWallpaper = wallpaper.isDefault,
             hasSavedEdits = wallpaper.editParams != null,
             canUndo = canUndo,
             showControls = showControls,
+            clockShadeOn = clockShade?.let { !clockShadeOff },
             onBack = onBack,
             onUndo = {
                 focusManager.clearFocus()
@@ -388,6 +406,7 @@ private fun WallpaperEditContent(
                 onToggleControls()
             },
             onFitHeight = onFitHeight,
+            onToggleClockShade = onToggleClockShade,
             modifier = Modifier.align(Alignment.TopCenter)
         )
 
@@ -513,7 +532,7 @@ private fun WallpaperEditScreenPreview() {
                 wallpaper = sampleWallpaper,
                 isLoading = false
             ),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onReset = {},
             onBack = {}
         )
@@ -536,7 +555,7 @@ private fun WallpaperEditScreenResetPreview() {
                 wallpaper = sampleWallpaper,
                 isLoading = false
             ),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onReset = {},
             onBack = {}
         )
@@ -559,7 +578,7 @@ private fun WallpaperEditScreenSavingPreview() {
                 isLoading = false,
                 isSaving = true
             ),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onReset = {},
             onBack = {}
         )
@@ -582,7 +601,7 @@ private fun WallpaperEditScreenErrorPreview() {
                 isLoading = false,
                 saveError = true
             ),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onReset = {},
             onBack = {}
         )
@@ -598,7 +617,7 @@ private fun WallpaperEditScreenLoadingPreview() {
                 wallpaper = null,
                 isLoading = true
             ),
-            onSave = { _, _, _ -> },
+            onSave = { _, _, _, _ -> },
             onReset = {},
             onBack = {}
         )

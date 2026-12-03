@@ -18,6 +18,7 @@ interface SettingsActions {
     fun setWallpaperMode(mode: WallpaperMode)
     fun mergeScreenCollections()
     fun setWallpaperZoomFix(zoomFix: WallpaperZoomFix)
+    fun setClockShadeEnabled(enabled: Boolean)
     fun setCompressionQualityHigh(quality: Int)
     fun setCompressionQualityLow(quality: Int)
     fun setKeepLocalCopies(enabled: Boolean)

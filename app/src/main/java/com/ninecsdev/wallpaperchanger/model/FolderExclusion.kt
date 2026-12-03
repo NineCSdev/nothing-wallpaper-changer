@@ -37,5 +37,6 @@ data class FolderExclusion(
     val collectionId: Long,
     @ColumnInfo(name = "uri") val uriString: String,
     @Embedded val editParams: EditParams? = null,
+    @ColumnInfo(defaultValue = "0") val clockShadeOff: Boolean = false,
     val excludedAt: Long = System.currentTimeMillis()
 )

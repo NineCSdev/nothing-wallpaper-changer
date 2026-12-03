@@ -31,7 +31,8 @@ import kotlinx.coroutines.launch
 fun SettingsRoute(
     onBack: () -> Unit,
     onOpenBackup: () -> Unit,
-    onSplitCollections: () -> Unit
+    onSplitCollections: () -> Unit,
+    onPlaceClockShade: () -> Unit
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,6 +121,7 @@ fun SettingsRoute(
         onSetAtmosphere = enterAtmosphere,
         onSplitCollections = onSplitCollections,
         onOpenBackup = onOpenBackup,
+        onPlaceClockShade = onPlaceClockShade,
         onSaveDiagnostics = { diagnosticsLauncher.launch(DiagnosticReport.suggestedFileName()) }
     )
 }

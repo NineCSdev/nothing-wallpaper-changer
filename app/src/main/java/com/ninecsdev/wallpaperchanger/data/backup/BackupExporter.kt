@@ -250,6 +250,7 @@ class BackupExporter @Inject constructor(
                     editZoom = membership.editParams?.zoom,
                     editOffsetX = membership.editParams?.offsetX,
                     editOffsetY = membership.editParams?.offsetY,
+                    clockShadeOff = membership.clockShadeOff,
                     manuallyAdded = membership.isManuallyAdded,
                     isDefault = membership.isDefault,
                     addedAt = membership.addedAt
@@ -264,6 +265,7 @@ class BackupExporter @Inject constructor(
                     editZoom = exclusion.editParams?.zoom,
                     editOffsetX = exclusion.editParams?.offsetX,
                     editOffsetY = exclusion.editParams?.offsetY,
+                    clockShadeOff = exclusion.clockShadeOff,
                     excludedAt = exclusion.excludedAt
                 )
             },
@@ -271,21 +273,27 @@ class BackupExporter @Inject constructor(
         )
     }
 
-    private suspend fun readSettings() = BackupSettings(
-        revertToDefault = appDataStore.shouldRevertToDefault(),
-        startOnBoot = appDataStore.shouldStartOnBoot(),
-        screenOffDelayMs = appDataStore.getScreenOffDelay(),
-        screenOffDelayDeviceDefault = DeviceDefaults.forThisDevice(),
-        compressionQualityHigh = appDataStore.getCompressionQualityHigh(),
-        compressionQualityLow = appDataStore.getCompressionQualityLow(),
-        batterySaverPolicy = appDataStore.getBatterySaverPolicy().name,
-        wallpaperZoomFix = appDataStore.getWallpaperZoomFix().storedValue,
-        wallpaperDestination = appDataStore.getWallpaperDestination().name,
-        wallpaperMode = appDataStore.getWallpaperMode().name,
-        keepLocalCopies = appDataStore.getKeepLocalCopies(),
-        rotationPolicy = appDataStore.getRotationPolicy().encode(),
-        skipOnDnd = appDataStore.getSkipOnDnd()
-    )
+    private suspend fun readSettings(): BackupSettings {
+        val clockShade = appDataStore.getClockShade()
+        return BackupSettings(
+            revertToDefault = appDataStore.shouldRevertToDefault(),
+            startOnBoot = appDataStore.shouldStartOnBoot(),
+            screenOffDelayMs = appDataStore.getScreenOffDelay(),
+            screenOffDelayDeviceDefault = DeviceDefaults.forThisDevice(),
+            compressionQualityHigh = appDataStore.getCompressionQualityHigh(),
+            compressionQualityLow = appDataStore.getCompressionQualityLow(),
+            batterySaverPolicy = appDataStore.getBatterySaverPolicy().name,
+            wallpaperZoomFix = appDataStore.getWallpaperZoomFix().storedValue,
+            wallpaperDestination = appDataStore.getWallpaperDestination().name,
+            wallpaperMode = appDataStore.getWallpaperMode().name,
+            keepLocalCopies = appDataStore.getKeepLocalCopies(),
+            rotationPolicy = appDataStore.getRotationPolicy().encode(),
+            skipOnDnd = appDataStore.getSkipOnDnd(),
+            clockShadeEnabled = clockShade.enabled,
+            clockShadeX = clockShade.x,
+            clockShadeY = clockShade.y
+        )
+    }
 
     private suspend fun discardPartial(target: Uri) {
         try {

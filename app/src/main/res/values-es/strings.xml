@@ -26,6 +26,8 @@
     <string name="cd_wallpaper_preview">Vista previa</string>
     <string name="cd_wallpaper_being_edited">Fondo de pantalla en edición</string>
     <string name="cd_fit_height">Ajustar altura</string>
+    <string name="cd_clock_shade_turn_off">Quitar la sombra del reloj de este fondo</string>
+    <string name="cd_clock_shade_turn_on">Añadir la sombra del reloj a este fondo</string>
     <string name="cd_hide_controls">Ocultar controles</string>
     <string name="cd_show_controls">Mostrar controles</string>
     <string name="cd_undo_changes">Deshacer último cambio</string>
@@ -207,6 +209,20 @@
         \n\nDado que el comportamiento del zoom varía hay dos estilos de margen en caso de que este no se aplique:
         elige Desenfoque para la mayoría, o Borde para bordes más marcado.
     </string>
+
+    <!-- Sombra del reloj -->
+    <string name="settings_clock_shade_title">SOMBRA PARA EL RELOJ</string>
+    <string name="settings_clock_shade_subtitle">Oscurece el fondo de la pantalla bajo el reloj </string>
+    <string name="settings_clock_shade_subtitle_on">Toca para mover la posición de la sombra</string>
+    <string name="settings_clock_shade_dialog_title">Sombra para el reloj</string>
+    <string name="settings_clock_shade_dialog_body">
+        Dibuja una mancha oscura y suave bajo el reloj de la pantalla de bloqueo para que se lea bien sobre fondos claros.
+        Se añade al poner el fondo y nunca se guarda en tus imágenes.
+        \n\nPuedes quitarla de un fondo concreto desde su editor. Si la misma colección rota en ambas pantallas,
+        la pantalla de inicio también la muestra.
+    </string>
+    <string name="clock_shade_hint">ARRASTRA LA SOMBRA BAJO TU RELOJ</string>
+    <string name="clock_shade_save">GUARDAR</string>
 
     <!-- Collections screen -->
     <string name="collections_title">MIS COLECCIONES</string>

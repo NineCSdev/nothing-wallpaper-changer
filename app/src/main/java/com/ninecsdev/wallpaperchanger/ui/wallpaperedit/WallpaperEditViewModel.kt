@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
+import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.ui.components.coerceOffset
 import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.components.coerceZoom
@@ -23,6 +24,7 @@ import javax.inject.Inject
 class WallpaperEditViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val repository: WallpaperRepository,
+    private val appDataStore: AppDataStore,
 ) : ViewModel() {
 
     private companion object {
@@ -52,16 +54,22 @@ class WallpaperEditViewModel @Inject constructor(
     private fun loadWallpaper() {
         viewModelScope.launch {
             val wp = repository.getWallpaperById(wallpaperId)
-            _uiState.update { it.copy(wallpaper = wp, isLoading = false) }
+            val shade = appDataStore.getClockShade().takeIf { it.enabled }
+            _uiState.update { it.copy(wallpaper = wp, clockShade = shade, isLoading = false) }
         }
     }
 
-    /** [zoom] 1.0 is cover/fill; offsets are normalized to -1..1. Exits without writing when nothing changed. */
+    /**
+     * [zoom] 1.0 is cover/fill; offsets are normalized to -1..1. Writes only what changed.
+     * Exits without writing when nothing changed.
+     */
     // TODO tests: see vault note tests/Busy-Flag Guard Tests
-    fun save(zoom: Float, offsetX: Float, offsetY: Float) {
+    fun save(zoom: Float, offsetX: Float, offsetY: Float, clockShadeOff: Boolean) {
         val wp = _uiState.value.wallpaper ?: return
+        val framingChanged = !matchesEditParams(wp.editParams ?: entryFraming, zoom, offsetX, offsetY)
+        val shadeChanged = clockShadeOff != wp.clockShadeOff
 
-        if (matchesEditParams(wp.editParams ?: entryFraming, zoom, offsetX, offsetY)) {
+        if (!framingChanged && !shadeChanged) {
             _uiState.update { it.copy(shouldExit = true, saveError = false) }
             return
         }
@@ -71,7 +79,8 @@ class WallpaperEditViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                repository.saveWallpaperEdit(wp, zoom, offsetX, offsetY)
+                if (framingChanged) repository.saveWallpaperEdit(wp, zoom, offsetX, offsetY)
+                if (shadeChanged) repository.setClockShadeOff(wp, clockShadeOff)
                 _uiState.update { it.copy(shouldExit = true) }
             } catch (e: CancellationException) {
                 throw e

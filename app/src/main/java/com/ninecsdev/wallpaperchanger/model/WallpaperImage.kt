@@ -16,6 +16,7 @@ data class WallpaperImage(
     val sourceType: SourceType = SourceType.INTERNALIZED,
     val isAvailable: Boolean = true,
     @Embedded val editParams: EditParams? = null,
+    val clockShadeOff: Boolean = false,
     val isManuallyAdded: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     val isDefault: Boolean = false

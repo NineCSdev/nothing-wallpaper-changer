@@ -531,6 +531,7 @@ class BackupImporter @Inject constructor(
                         collectionId = 0,
                         fileId = 0,
                         editParams = editParamsOf(membership.editZoom, membership.editOffsetX, membership.editOffsetY),
+                        clockShadeOff = membership.clockShadeOff,
                         isManuallyAdded = membership.manuallyAdded,
                         isDefault = membership.isDefault,
                         addedAt = membership.addedAt
@@ -545,6 +546,7 @@ class BackupImporter @Inject constructor(
                         collectionId = 0,
                         uriString = resolved.exclusionUris[index],
                         editParams = editParamsOf(exclusion.editZoom, exclusion.editOffsetX, exclusion.editOffsetY),
+                        clockShadeOff = exclusion.clockShadeOff,
                         excludedAt = exclusion.excludedAt
                     )
                 )
@@ -596,6 +598,10 @@ class BackupImporter @Inject constructor(
         settings.wallpaperDestination.asEnum<WallpaperDestination>()?.let { appDataStore.setWallpaperDestination(it) }
         settings.wallpaperMode.asEnum<WallpaperMode>()?.let { appDataStore.setWallpaperMode(it) }
         settings.rotationPolicy?.let { appDataStore.setRotationPolicy(RotationPolicy.decode(it)) }
+        settings.clockShadeEnabled?.let { appDataStore.setClockShadeEnabled(it) }
+        if (settings.clockShadeX != null && settings.clockShadeY != null) {
+            appDataStore.setClockShadePosition(settings.clockShadeX, settings.clockShadeY)
+        }
         // A delay matching the exporting device's default was never chosen: use this device's default instead
         settings.screenOffDelayMs?.let { delay ->
             val tuned = delay != settings.screenOffDelayDeviceDefault

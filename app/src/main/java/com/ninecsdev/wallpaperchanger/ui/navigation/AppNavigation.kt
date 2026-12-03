@@ -37,6 +37,7 @@ import com.ninecsdev.wallpaperchanger.ui.collectionlist.CollectionListViewModel
 import com.ninecsdev.wallpaperchanger.ui.main.MainRoute
 import com.ninecsdev.wallpaperchanger.ui.main.MainViewModel
 import com.ninecsdev.wallpaperchanger.ui.backup.BackupRoute
+import com.ninecsdev.wallpaperchanger.ui.clockshade.ClockShadeRoute
 import com.ninecsdev.wallpaperchanger.ui.settings.SettingsRoute
 import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.WallpaperEditRoute
 import kotlin.math.abs
@@ -210,12 +211,17 @@ fun AppNavigation(
             SettingsRoute(
                 onBack = popBack,
                 onOpenBackup = { navController.navigate(Route.BACKUP) },
+                onPlaceClockShade = { navController.navigate(Route.CLOCK_SHADE) },
                 // The pick is made on Main, where the card then shows both collections
                 onSplitCollections = {
                     mainViewModel.openSplitPicker()
                     navController.popBackStack(Route.MAIN, inclusive = false)
                 }
             )
+        }
+
+        composable(route = Route.CLOCK_SHADE) {
+            ClockShadeRoute(onBack = popBack)
         }
 
         composable(
@@ -318,6 +324,7 @@ object Route {
     const val WALLPAPER_EDIT = "wallpaper_edit/{wallpaperId}?entryZoom={entryZoom}&entryOffsetX={entryOffsetX}&entryOffsetY={entryOffsetY}"
     const val SETTINGS = "settings"
     const val BACKUP = "backup"
+    const val CLOCK_SHADE = "clock_shade"
 
     /** Builds the route for a specific collection's image screen. */
     fun collectionImages(collectionId: Long) = "collection_images/$collectionId"

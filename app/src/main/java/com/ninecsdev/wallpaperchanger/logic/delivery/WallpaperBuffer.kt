@@ -147,12 +147,14 @@ class WallpaperBuffer @Inject constructor(
         cropRule: CropRule,
         reuse: Boolean
     ): BufferPreparationResult {
-        val renderKey = renderer.renderKey(wallpaper, cropRule)
+        // A rotation writing both screens prepares on the lock screen's, so home shows its shade too
+        val onLock = screen == WallpaperScreen.LOCK
+        val renderKey = renderer.renderKey(wallpaper, cropRule, onLock)
         if (reuse && getBufferFile(screen).exists() && wallpaperRecordStore.snapshot().of(screen).bufferedRenderKey == renderKey) {
             return BufferPreparationResult.Success
         }
 
-        val rendered = renderer.renderStatic(wallpaper, cropRule) ?: return BufferPreparationResult.Failure(definitive = false)
+        val rendered = renderer.renderStatic(wallpaper, cropRule, onLock) ?: return BufferPreparationResult.Failure(definitive = false)
         try {
             if (screen == WallpaperScreen.LOCK) AtmosphereSource.clearPending(appContext.filesDir)
             writeBuffer(screen, rendered)

@@ -28,6 +28,8 @@
     <string name="cd_wallpaper_preview">Wallpaper preview</string>
     <string name="cd_wallpaper_being_edited">Wallpaper being edited</string>
     <string name="cd_fit_height">Fit height</string>
+    <string name="cd_clock_shade_turn_off">Remove the clock shade from this wallpaper</string>
+    <string name="cd_clock_shade_turn_on">Add the clock shade to this wallpaper</string>
     <string name="cd_hide_controls">Hide controls</string>
     <string name="cd_show_controls">Show controls</string>
     <string name="cd_undo_changes">Undo last change</string>
@@ -213,6 +215,20 @@
          or Edge for sharper borders.
     </string>
     <string name="settings_info_dialog_ok" translatable="false">OK</string>
+
+    <!-- Clock shade -->
+    <string name="settings_clock_shade_title">CLOCK SHADE</string>
+    <string name="settings_clock_shade_subtitle">Darkens the wallpaper under the lock screen clock</string>
+    <string name="settings_clock_shade_subtitle_on">Tap to move to change the shade position</string>
+    <string name="settings_clock_shade_dialog_title">Clock shade</string>
+    <string name="settings_clock_shade_dialog_body">
+        Draws a soft dark spot under the lock screen clock so it stays readable on bright wallpapers.
+        It is added when a wallpaper is set and never saved into your images.
+        \n\nTurn it off for a single wallpaper from its editor. When the same collection rotates on both screens,
+        the home screen shows it too.
+    </string>
+    <string name="clock_shade_hint">DRAG THE SHADE UNDER YOUR CLOCK</string>
+    <string name="clock_shade_save">SAVE</string>
 
     <!-- Collections screen -->
     <string name="collections_title">MY COLLECTIONS</string>
