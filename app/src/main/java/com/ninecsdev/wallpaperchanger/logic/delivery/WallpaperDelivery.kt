@@ -16,10 +16,12 @@ import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
 import com.ninecsdev.wallpaperchanger.model.enums.screens
+import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,7 +33,7 @@ import javax.inject.Singleton
 enum class DeliveryOutcome { SHOWN, DEFERRED, ALREADY_LIVE, FAILED }
 
 /**
- * Mode-aware router. In effective atmosphere mode it must never call setBitmap/setStream: that would
+ * Mode-aware router. In effective atmosphere mode it must never call setStream: that would
  * replace the live wallpaper and end the mode. Effective mode is resolved on every call, so a stale
  * ATMOSPHERE desire with the engine unset still takes the static path.
  */
@@ -80,7 +82,7 @@ class WallpaperDelivery @Inject constructor(
         val cropRule = repository.cropRuleFor(wallpaper)
 
         if (wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE) {
-            // Goes through the engine: setBitmap would evict it and end the mode
+            // Goes through the engine: setStream would evict it and end the mode
             val render = renderer.renderForAtmosphere(wallpaper, cropRule) ?: return@withContext false
 
             return@withContext try {
@@ -97,12 +99,23 @@ class WallpaperDelivery @Inject constructor(
         val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = address != WallpaperDestination.HOME) ?: return@withContext false
 
         return@withContext try {
-            WallpaperManager.getInstance(appContext).setBitmap(
-                rendered,
+            val encoded = Bitmaps.encodeForWallpaper(rendered)
+            if (encoded == null) {
+                Log.e(TAG, "Could not encode wallpaper ${wallpaper.id} for $address.")
+                return@withContext false
+            }
+
+            val platformId = WallpaperManager.getInstance(appContext).setStream(
+                ByteArrayInputStream(encoded),
                 null,
                 true,
                 address.toFlags()
             )
+            // the system refused and setStream failed
+            if (platformId == 0) {
+                Log.e(TAG, "The system refused wallpaper ${wallpaper.id} for $address.")
+                return@withContext false
+            }
 
             wallpaperRecordStore.setAppliedWallpaperId(address.screens, wallpaper.id)
 
@@ -161,8 +174,8 @@ class WallpaperDelivery @Inject constructor(
             val prepared = wallpaperBuffer.openPrepared(slot.screen) ?: return@withContext DeliveryOutcome.FAILED
 
             // The platform write and our record of it are one step
-            withContext(NonCancellable) {
-                prepared.use { stream ->
+            val platformId = withContext(NonCancellable) {
+                val written = prepared.use { stream ->
                     manager.setStream(
                         stream,
                         null,
@@ -171,12 +184,21 @@ class WallpaperDelivery @Inject constructor(
                     )
                 }
 
-                wallpaperRecordStore.setAppliedWallpaperId(
-                    screens = destination.screens,
-                    wallpaperId = bufferedId,
-                    renderKey = buffered.bufferedRenderKey,
-                    platformIds = destination.screens.associateWith { manager.getWallpaperId(it.flag) }
-                )
+                if (written != 0) {
+                    wallpaperRecordStore.setAppliedWallpaperId(
+                        screens = destination.screens,
+                        wallpaperId = bufferedId,
+                        renderKey = buffered.bufferedRenderKey,
+                        platformIds = destination.screens.associateWith { manager.getWallpaperId(it.flag) }
+                    )
+                }
+                written
+            }
+
+            // the system refused and setStream failed
+            if (platformId == 0) {
+                Log.e(TAG, "The system refused prepared wallpaper $bufferedId for $destination.")
+                return@withContext DeliveryOutcome.FAILED
             }
 
             Log.i(TAG, "Applied prepared wallpaper $bufferedId to $destination.")

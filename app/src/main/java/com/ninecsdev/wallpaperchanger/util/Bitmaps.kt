@@ -82,6 +82,12 @@ object Bitmaps {
         quality: Int = 95
     ): ByteArray = ByteArrayOutputStream().also { bitmap.compress(format, quality, it) }.toByteArray()
 
+    /** Bytes for `WallpaperManager.setStream`. Null if encoding failed. */
+    fun encodeForWallpaper(bitmap: Bitmap): ByteArray? {
+        val out = ByteArrayOutputStream()
+        return if (bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSLESS, 0, out)) out.toByteArray() else null
+    }
+
     /** Safe even if [source] and [processed] are the same instance. */
     fun recycleSafely(source: Bitmap, processed: Bitmap) {
         if (processed != source) source.recycle()

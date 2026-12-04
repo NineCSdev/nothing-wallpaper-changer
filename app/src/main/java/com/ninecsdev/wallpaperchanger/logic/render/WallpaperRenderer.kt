@@ -96,7 +96,7 @@ class WallpaperRenderer @Inject constructor(
 
     /**
      * The caller owns the bitmap and must recycle it. Returns pixels rather than a file because
-     * callers need them for `setBitmap`. [onLock]: the write includes the lock screen, so it gets the clock shade.
+     * callers encode them in memory for `setStream`. [onLock]: the write includes the lock screen, so it gets the clock shade.
      */
     suspend fun renderForStatic(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean): Bitmap? {
         return try {

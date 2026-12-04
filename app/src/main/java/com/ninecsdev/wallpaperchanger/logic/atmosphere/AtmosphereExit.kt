@@ -12,9 +12,11 @@ import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.screens
+import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -92,7 +94,9 @@ class AtmosphereExit @Inject constructor(
     }
 
     private fun setToBothScreens(bitmap: Bitmap): Boolean = runCatching {
-        WallpaperManager.getInstance(appContext).setBitmap(bitmap, null, true, BOTH_SCREENS)
+        val encoded = checkNotNull(Bitmaps.encodeForWallpaper(bitmap)) { "Could not encode the replacement wallpaper" }
+        val platformId = WallpaperManager.getInstance(appContext).setStream(ByteArrayInputStream(encoded), null, true, BOTH_SCREENS)
+        check(platformId != 0) { "The system refused the replacement wallpaper" }
     }.onFailure { Log.e(TAG, "Could not apply the replacement wallpaper", it) }.isSuccess
 
 
