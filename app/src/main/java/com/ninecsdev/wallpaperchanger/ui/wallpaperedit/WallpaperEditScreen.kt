@@ -385,7 +385,7 @@ private fun WallpaperEditContent(
         )
 
         if (clockShade != null && !clockShadeOff) {
-            ClockShadeOverlay(x = clockShade.x, y = clockShade.y, modifier = Modifier.fillMaxSize())
+            ClockShadeOverlay(shade = clockShade, modifier = Modifier.fillMaxSize())
         }
 
         EditTopBar(

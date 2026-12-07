@@ -134,7 +134,10 @@ data class BackupSettings(
     val skipOnDnd: Boolean? = null,
     val clockShadeEnabled: Boolean? = null,
     val clockShadeX: Float? = null,
-    val clockShadeY: Float? = null
+    val clockShadeY: Float? = null,
+    val clockShadeRadiusX: Float? = null,
+    val clockShadeRadiusY: Float? = null,
+    val clockShadeDarkness: Float? = null
 )
 
 internal fun BackupManifest.listedCollections(): Set<Int> = collections.indices.filterTo(mutableSetOf()) { collections[it].appRole != AppCollectionRole.DEFAULTS.name }

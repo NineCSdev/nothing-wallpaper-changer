@@ -213,7 +213,7 @@
     <!-- Sombra del reloj -->
     <string name="settings_clock_shade_title">SOMBRA PARA EL RELOJ</string>
     <string name="settings_clock_shade_subtitle">Oscurece el fondo de la pantalla bajo el reloj </string>
-    <string name="settings_clock_shade_subtitle_on">Toca para mover la posición de la sombra</string>
+    <string name="settings_clock_shade_subtitle_on">Toca para colocar y ajustar la sombra</string>
     <string name="settings_clock_shade_dialog_title">Sombra para el reloj</string>
     <string name="settings_clock_shade_dialog_body">
         Dibuja una mancha oscura y suave bajo el reloj de la pantalla de bloqueo para que se lea bien sobre fondos claros.
@@ -221,7 +221,8 @@
         \n\nPuedes quitarla de un fondo concreto desde su editor. Si la misma colección rota en ambas pantallas,
         la pantalla de inicio también la muestra.
     </string>
-    <string name="clock_shade_hint">ARRASTRA LA SOMBRA BAJO TU RELOJ</string>
+    <string name="clock_shade_hint">ARRASTRA PARA DESPLAZAR</string>
+    <string name="clock_shade_darkness">OSCURIDAD</string>
     <string name="clock_shade_save">GUARDAR</string>
 
     <!-- Collections screen -->

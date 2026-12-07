@@ -44,9 +44,9 @@ class ClockShadeViewModel @Inject constructor(
         }
     }
 
-    fun save(x: Float, y: Float) {
+    fun save(shade: ClockShade) {
         viewModelScope.launch {
-            appDataStore.setClockShadePosition(x, y)
+            appDataStore.setClockShadeLook(shade)
             // Before exiting, which cancels this scope. A live engine re-renders its photo; a static
             // buffer picks the shade up at its next refill
             atmosphereTransition.reconcile()

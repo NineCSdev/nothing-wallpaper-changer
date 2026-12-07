@@ -11,18 +11,18 @@ import com.ninecsdev.wallpaperchanger.model.ClockShade
 
 /** The [ClockShade] spot as the renderer draws it, over a container that stands for the screen. */
 @Composable
-internal fun ClockShadeOverlay(x: Float, y: Float, modifier: Modifier = Modifier) {
+internal fun ClockShadeOverlay(shade: ClockShade, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val brush = Brush.radialGradient(
-            0f to Color.Black.copy(alpha = ClockShade.CENTER_ALPHA),
-            0.5f to Color.Black.copy(alpha = ClockShade.CENTER_ALPHA * 2f / 3f),
+            0f to Color.Black.copy(alpha = shade.darkness),
+            0.5f to Color.Black.copy(alpha = shade.darkness * 2f / 3f),
             1f to Color.Transparent,
             center = Offset.Zero,
             radius = 1f
         )
         withTransform({
-            translate(x * size.width, y * size.height)
-            scale(ClockShade.RADIUS_X * size.width, ClockShade.RADIUS_Y * size.width, pivot = Offset.Zero)
+            translate(shade.x * size.width, shade.y * size.height)
+            scale(shade.radiusX * size.width, shade.radiusY * size.width, pivot = Offset.Zero)
         }) {
             drawCircle(brush = brush, radius = 1f, center = Offset.Zero)
         }

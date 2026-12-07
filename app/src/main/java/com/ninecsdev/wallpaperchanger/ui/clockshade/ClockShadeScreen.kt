@@ -1,8 +1,6 @@
 package com.ninecsdev.wallpaperchanger.ui.clockshade
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,18 +10,18 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -37,16 +35,18 @@ import com.ninecsdev.wallpaperchanger.ui.components.ClockShadeOverlay
 import com.ninecsdev.wallpaperchanger.ui.components.EditableWallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButton
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButtonVariant
+import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingSlider
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberOriginalRequest
+import kotlin.math.roundToInt
 
 @Composable
 fun ClockShadeScreen(
     uiState: ClockShadeUiState,
-    onSave: (x: Float, y: Float) -> Unit,
+    onSave: (ClockShade) -> Unit,
     onBack: () -> Unit
 ) {
     LaunchedEffect(uiState.shouldExit) {
@@ -54,31 +54,13 @@ fun ClockShadeScreen(
     }
 
     Box(modifier = Modifier.fillMaxSize().background(NothingBlack)) {
-        val shade = uiState.shade ?: return@Box
-        var x by remember(shade) { mutableFloatStateOf(shade.x) }
-        var y by remember(shade) { mutableFloatStateOf(shade.y) }
+        val loaded = uiState.shade ?: return@Box
+        var shade by remember(loaded) { mutableStateOf(loaded) }
 
         uiState.backdrop?.let { Backdrop(it, Modifier.fillMaxSize()) }
 
-        ClockShadeOverlay(
-            x = x,
-            y = y,
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures { tap ->
-                        x = tap.x / size.width
-                        y = tap.y / size.height
-                    }
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures { change, drag ->
-                        change.consume()
-                        x = (x + drag.x / size.width).coerceIn(0f, 1f)
-                        y = (y + drag.y / size.height).coerceIn(0f, 1f)
-                    }
-                }
-        )
+        ClockShadeOverlay(shade = shade, modifier = Modifier.fillMaxSize())
+        ClockShadeFrame(shade = shade, onChange = { shade = it }, modifier = Modifier.fillMaxSize())
 
         // At the bottom, away from the clock the spot is being placed under
         Column(
@@ -100,6 +82,8 @@ fun ClockShadeScreen(
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             )
 
+            DarknessSlider(darkness = shade.darkness, onChange = { shade = shade.copy(darkness = it) })
+
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 NothingButton(
                     text = stringResource(R.string.action_cancel),
@@ -109,11 +93,38 @@ fun ClockShadeScreen(
                 )
                 NothingButton(
                     text = stringResource(R.string.clock_shade_save),
-                    onClick = { onSave(x, y) },
+                    onClick = { onSave(shade) },
                     modifier = Modifier.weight(1f)
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(NothingBlack.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(text = stringResource(R.string.clock_shade_darkness), style = NothingType.rowLabel, color = NothingWhite)
+        NothingSlider(
+            value = darkness,
+            onValueChange = onChange,
+            valueRange = ClockShade.DARKNESS_RANGE,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = "${(darkness * 100).roundToInt()}%",
+            style = NothingType.sliderPercent,
+            color = NothingWhite,
+            textAlign = TextAlign.End,
+            modifier = Modifier.widthIn(min = 36.dp)
+        )
     }
 }
 
@@ -138,7 +149,7 @@ private fun ClockShadeScreenPreview() {
     WallpaperChangerTheme {
         ClockShadeScreen(
             uiState = ClockShadeUiState(shade = ClockShade(enabled = true)),
-            onSave = { _, _ -> },
+            onSave = {},
             onBack = {}
         )
     }

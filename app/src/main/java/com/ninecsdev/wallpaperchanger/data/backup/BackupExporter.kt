@@ -291,7 +291,10 @@ class BackupExporter @Inject constructor(
             skipOnDnd = appDataStore.getSkipOnDnd(),
             clockShadeEnabled = clockShade.enabled,
             clockShadeX = clockShade.x,
-            clockShadeY = clockShade.y
+            clockShadeY = clockShade.y,
+            clockShadeRadiusX = clockShade.radiusX,
+            clockShadeRadiusY = clockShade.radiusY,
+            clockShadeDarkness = clockShade.darkness
         )
     }
 

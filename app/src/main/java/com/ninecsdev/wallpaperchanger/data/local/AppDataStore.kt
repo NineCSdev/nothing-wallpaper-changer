@@ -41,6 +41,9 @@ private val KEY_SETUP_SEEN = booleanPreferencesKey("setup_seen")
 private val KEY_CLOCK_SHADE_ENABLED = booleanPreferencesKey("clock_shade_enabled")
 private val KEY_CLOCK_SHADE_X = floatPreferencesKey("clock_shade_x")
 private val KEY_CLOCK_SHADE_Y = floatPreferencesKey("clock_shade_y")
+private val KEY_CLOCK_SHADE_RADIUS_X = floatPreferencesKey("clock_shade_radius_x")
+private val KEY_CLOCK_SHADE_RADIUS_Y = floatPreferencesKey("clock_shade_radius_y")
+private val KEY_CLOCK_SHADE_DARKNESS = floatPreferencesKey("clock_shade_darkness")
 
 /** The user's settings: what they chose, as distinct from the [WallpaperRecordStore]'s record of what happened. */
 @Singleton
@@ -130,7 +133,10 @@ class AppDataStore @Inject constructor(
             ClockShade(
                 enabled = prefs[KEY_CLOCK_SHADE_ENABLED] ?: false,
                 x = prefs[KEY_CLOCK_SHADE_X] ?: ClockShade.DEFAULT_X,
-                y = prefs[KEY_CLOCK_SHADE_Y] ?: ClockShade.DEFAULT_Y
+                y = prefs[KEY_CLOCK_SHADE_Y] ?: ClockShade.DEFAULT_Y,
+                radiusX = prefs[KEY_CLOCK_SHADE_RADIUS_X] ?: ClockShade.DEFAULT_RADIUS_X,
+                radiusY = prefs[KEY_CLOCK_SHADE_RADIUS_Y] ?: ClockShade.DEFAULT_RADIUS_Y,
+                darkness = prefs[KEY_CLOCK_SHADE_DARKNESS] ?: ClockShade.DEFAULT_DARKNESS
             )
         }.distinctUntilChanged()
 
@@ -227,10 +233,14 @@ class AppDataStore @Inject constructor(
     suspend fun setClockShadeEnabled(enabled: Boolean) =
         set(KEY_CLOCK_SHADE_ENABLED, enabled)
 
-    suspend fun setClockShadePosition(x: Float, y: Float) {
+    suspend fun setClockShadeLook(shade: ClockShade) {
+        val coerced = shade.coerced()
         dataStore.edit { prefs ->
-            prefs[KEY_CLOCK_SHADE_X] = x.coerceIn(0f, 1f)
-            prefs[KEY_CLOCK_SHADE_Y] = y.coerceIn(0f, 1f)
+            prefs[KEY_CLOCK_SHADE_X] = coerced.x
+            prefs[KEY_CLOCK_SHADE_Y] = coerced.y
+            prefs[KEY_CLOCK_SHADE_RADIUS_X] = coerced.radiusX
+            prefs[KEY_CLOCK_SHADE_RADIUS_Y] = coerced.radiusY
+            prefs[KEY_CLOCK_SHADE_DARKNESS] = coerced.darkness
         }
     }
 }

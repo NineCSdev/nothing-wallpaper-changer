@@ -15,7 +15,7 @@ internal object ClockShadeSpot {
     private val STOPS = floatArrayOf(0f, 0.5f, 1f)
 
     fun draw(canvas: Canvas, visible: RectF, shade: ClockShade) {
-        val centerAlpha = (ClockShade.CENTER_ALPHA * 255).toInt()
+        val centerAlpha = (shade.darkness * 255).toInt()
         val colors = intArrayOf(
             Color.argb(centerAlpha, 0, 0, 0),
             Color.argb(centerAlpha * 2 / 3, 0, 0, 0),
@@ -31,7 +31,7 @@ internal object ClockShadeSpot {
         canvas.withSave {
             clipRect(visible)
             translate(visible.left + shade.x * visible.width(), visible.top + shade.y * visible.height())
-            scale(ClockShade.RADIUS_X * visible.width(), ClockShade.RADIUS_Y * visible.width())
+            scale(shade.radiusX * visible.width(), shade.radiusY * visible.width())
             drawCircle(0f, 0f, 1f, paint)
         }
     }

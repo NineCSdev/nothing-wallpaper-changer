@@ -19,6 +19,7 @@ import com.ninecsdev.wallpaperchanger.data.source.ImageInternalizer
 import com.ninecsdev.wallpaperchanger.util.mapConcurrently
 import com.ninecsdev.wallpaperchanger.util.replaceAtomically
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
+import com.ninecsdev.wallpaperchanger.model.ClockShade
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.FolderExclusion
@@ -600,7 +601,15 @@ class BackupImporter @Inject constructor(
         settings.rotationPolicy?.let { appDataStore.setRotationPolicy(RotationPolicy.decode(it)) }
         settings.clockShadeEnabled?.let { appDataStore.setClockShadeEnabled(it) }
         if (settings.clockShadeX != null && settings.clockShadeY != null) {
-            appDataStore.setClockShadePosition(settings.clockShadeX, settings.clockShadeY)
+            appDataStore.setClockShadeLook(
+                ClockShade(
+                    x = settings.clockShadeX,
+                    y = settings.clockShadeY,
+                    radiusX = settings.clockShadeRadiusX ?: ClockShade.DEFAULT_RADIUS_X,
+                    radiusY = settings.clockShadeRadiusY ?: ClockShade.DEFAULT_RADIUS_Y,
+                    darkness = settings.clockShadeDarkness ?: ClockShade.DEFAULT_DARKNESS
+                )
+            )
         }
         // A delay matching the exporting device's default was never chosen: use this device's default instead
         settings.screenOffDelayMs?.let { delay ->

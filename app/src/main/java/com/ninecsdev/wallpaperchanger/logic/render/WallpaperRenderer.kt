@@ -84,7 +84,7 @@ class WallpaperRenderer @Inject constructor(
     suspend fun renderKey(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean = true): String {
         val edit = wallpaper.editParams
         val editKey = if (edit == null) "none" else "${edit.zoom},${edit.offsetX},${edit.offsetY}"
-        val shadeKey = clockShadeFor(wallpaper, onLock)?.let { "${it.x},${it.y}" } ?: "none"
+        val shadeKey = clockShadeFor(wallpaper, onLock)?.let { "${it.x},${it.y},${it.radiusX},${it.radiusY},${it.darkness}" } ?: "none"
         return "${wallpaper.id}|$editKey|$cropRule|${appDataStore.getWallpaperZoomFix().name}|$shadeKey"
     }
 
