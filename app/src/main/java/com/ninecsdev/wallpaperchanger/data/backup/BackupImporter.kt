@@ -1,8 +1,11 @@
 package com.ninecsdev.wallpaperchanger.data.backup
 
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import com.ninecsdev.wallpaperchanger.util.Log
 import com.ninecsdev.wallpaperchanger.data.InstallSnapshot
 import com.ninecsdev.wallpaperchanger.data.SnapshotExclusion
@@ -157,6 +160,31 @@ class BackupImporter @Inject constructor(
 
     private suspend fun archiveFingerprint(archive: Uri): SourceFingerprint =
         wallpaperSources.fingerprint(archive.toString(), SourceType.FOLDER_DOC)
+
+    suspend fun archiveSize(archive: Uri): Long? = archiveFingerprint(archive).sizeBytes
+
+    suspend fun canDeleteArchive(archive: Uri): Boolean = withContext(Dispatchers.IO) {
+        if (!DocumentsContract.isDocumentUri(appContext, archive)) return@withContext false
+        val writable = appContext.checkCallingOrSelfUriPermission(archive, Intent.FLAG_GRANT_WRITE_URI_PERMISSION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!writable) return@withContext false
+        try {
+            appContext.contentResolver.query(archive, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)
+                ?.use { cursor -> cursor.moveToFirst() && cursor.getInt(0) and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0 } ?: false
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read whether $archive can be deleted", e)
+            false
+        }
+    }
+
+    suspend fun deleteArchive(archive: Uri): Boolean = withContext(Dispatchers.IO) {
+        try {
+            DocumentsContract.deleteDocument(appContext.contentResolver, archive)
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not delete $archive", e)
+            false
+        }
+    }
 
     private fun readManifestEntry(archive: Uri): String? {
         val input = appContext.contentResolver.openInputStream(archive) ?: return null

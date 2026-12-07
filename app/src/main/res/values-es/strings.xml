@@ -585,6 +585,19 @@
     <string name="backup_import_done_skipped">Se omitieron %1$d colección(es). Vuelve a restaurar para recuperarlas.</string>
     <string name="backup_import_start_service">Iniciar rotación</string>
     <string name="backup_import_finish">Listo</string>
+    <string name="backup_import_archive_question">¿CONSERVAR LA COPIA?</string>
+    <string name="backup_import_archive_frees">Borrarla libera %1$s.</string>
+    <plurals name="backup_import_archive_skipped_warning">
+        <item quantity="one">Todavía contiene la colección que omitiste. Si la borras, esa colección se pierde para siempre.</item>
+        <item quantity="many">Todavía contiene las %d colecciones que omitiste. Si la borras, se pierden para siempre.</item>
+        <item quantity="other">Todavía contiene las %d colecciones que omitiste. Si la borras, se pierden para siempre.</item>
+    </plurals>
+    <string name="backup_import_archive_keep">Conservar</string>
+    <string name="backup_import_archive_delete">Borrar</string>
+    <string name="backup_import_archive_kept">Copia de seguridad conservada.</string>
+    <string name="backup_import_archive_deleted">Copia de seguridad borrada.</string>
+    <string name="backup_import_archive_deleted_freed">Copia de seguridad borrada. Se liberaron %1$s.</string>
+    <string name="backup_import_archive_delete_failed">No se pudo borrar la copia de seguridad. Sigue donde la guardaste.</string>
     <string name="backup_import_failed_title">RESTAURACIÓN DETENIDA</string>
     <string name="backup_import_failed_not_archive">Ese archivo no es una copia hecha por esta app.</string>
     <string name="backup_import_failed_newer">Esta copia se hizo con una versión más nueva de la app.</string>

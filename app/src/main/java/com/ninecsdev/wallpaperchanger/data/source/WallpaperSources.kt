@@ -275,12 +275,23 @@ class WallpaperSources @Inject constructor(
         }
     }
 
-    /** Takes a persistable READ grant for a folder tree so it survives reboots. Counterpart of [releasePersistedGrant]. */
-    suspend fun takePersistedGrant(uri: String) {
+    /**
+     * Takes a persistable READ grant so [uri] survives reboots, plus WRITE when [write] is asked and the
+     * picker offered it. Counterpart of [releasePersistedGrant].
+     */
+    suspend fun takePersistedGrant(uri: String, write: Boolean = false) {
         withContext(Dispatchers.IO) {
-            appContext.contentResolver.takePersistableUriPermission(
-                uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
+            val resolver = appContext.contentResolver
+            val read = Intent.FLAG_GRANT_READ_URI_PERMISSION
+            if (write) {
+                try {
+                    resolver.takePersistableUriPermission(uri.toUri(), read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    return@withContext
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "No persistable write grant for $uri; taking read only", e)
+                }
+            }
+            resolver.takePersistableUriPermission(uri.toUri(), read)
         }
     }
 
@@ -318,8 +329,9 @@ class WallpaperSources @Inject constructor(
     suspend fun releasePersistedGrant(uri: String) {
         withContext(Dispatchers.IO) {
             try {
+                // Releasing a mode that was never taken is a no-op, so one call covers both kinds of grant
                 appContext.contentResolver.releasePersistableUriPermission(
-                    uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    uri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 )
             } catch (e: SecurityException) {
                 Log.w(TAG, "Permission already released for: $uri", e)

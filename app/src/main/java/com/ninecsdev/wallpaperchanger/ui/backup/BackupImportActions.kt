@@ -6,5 +6,7 @@ interface BackupImportActions {
     fun onMediaAccessSettled()
     fun onFolderPicked(treeUri: String)
     fun onFolderSkipped()
+    fun onArchiveKept()
+    fun onArchiveDeleted()
     fun onDismissed()
 }

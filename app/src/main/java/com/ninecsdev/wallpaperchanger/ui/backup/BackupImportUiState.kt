@@ -13,9 +13,17 @@ sealed interface BackupImportStep {
     /** One folder collection awaiting a decision. [index] and [total] are 1-based for display. */
     data class Folder(val prompt: FolderPrompt, val index: Int, val total: Int) : BackupImportStep
     data class Working(val progress: BackupImportProgress) : BackupImportStep
-    data class Done(val summary: BackupImportSummary) : BackupImportStep
+    data class Done(val summary: BackupImportSummary, val archive: ArchiveFate? = null) : BackupImportStep
     /** Refused or failed. Leaves the existing install untouched. */
     data class Failed(val failure: BackupImportFailure) : BackupImportStep
+}
+
+/** The answer to "keep the backup?" once a restore has finished with it. Leaving unanswered keeps it. */
+sealed interface ArchiveFate {
+    data class Asking(val name: String?, val sizeBytes: Long?) : ArchiveFate
+    data object Kept : ArchiveFate
+    data class Deleted(val sizeBytes: Long?) : ArchiveFate
+    data object DeleteFailed : ArchiveFate
 }
 
 /**

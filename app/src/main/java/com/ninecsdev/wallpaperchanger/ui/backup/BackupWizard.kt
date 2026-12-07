@@ -2,13 +2,20 @@ package com.ninecsdev.wallpaperchanger.ui.backup
 
 import android.text.format.Formatter
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -26,7 +33,11 @@ import com.ninecsdev.wallpaperchanger.data.backup.FolderPrompt
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButton
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButtonVariant
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingProgressBar
+import com.ninecsdev.wallpaperchanger.ui.designsystem.StatusLed
+import com.ninecsdev.wallpaperchanger.ui.theme.CardCornerRadius
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
+import com.ninecsdev.wallpaperchanger.ui.theme.NothingPanel
+import com.ninecsdev.wallpaperchanger.ui.theme.NothingPanelBorder
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingRed
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
@@ -54,7 +65,7 @@ internal fun BackupWizard(
         is BackupImportStep.Review -> ReviewStep(step.plan, actions::onReviewConfirmed, onChooseArchive)
         is BackupImportStep.Folder -> FolderStep(step, onPickFolder, actions::onFolderSkipped)
         is BackupImportStep.Working -> WorkingStep(step.progress)
-        is BackupImportStep.Done -> DoneStep(step.summary, onStartService, onFinish)
+        is BackupImportStep.Done -> DoneStep(step, actions, onStartService, onFinish)
         is BackupImportStep.Failed -> FailedStep(step.failure, onFinish)
     }
 }
@@ -138,7 +149,13 @@ private fun WorkingStep(progress: BackupImportProgress) {
 }
 
 @Composable
-private fun DoneStep(summary: BackupImportSummary, onStartService: () -> Unit, onFinish: () -> Unit) {
+private fun DoneStep(
+    step: BackupImportStep.Done,
+    actions: BackupImportActions,
+    onStartService: () -> Unit,
+    onFinish: () -> Unit
+) {
+    val summary = step.summary
     Title(stringResource(R.string.backup_import_done_title), NothingWhite)
     Body(
         stringResource(
@@ -158,6 +175,9 @@ private fun DoneStep(summary: BackupImportSummary, onStartService: () -> Unit, o
             }
         }
     }
+    step.archive?.let { fate ->
+        ArchiveQuestion(fate, summary.skippedCollections, actions::onArchiveKept, actions::onArchiveDeleted)
+    }
     NothingButton(
         text = stringResource(R.string.backup_import_start_service),
         onClick = {
@@ -170,6 +190,71 @@ private fun DoneStep(summary: BackupImportSummary, onStartService: () -> Unit, o
         onClick = onFinish,
         variant = NothingButtonVariant.SECONDARY
     )
+}
+
+/** Never blocks the exits below it: leaving without an answer keeps the archive. */
+@Composable
+private fun ArchiveQuestion(fate: ArchiveFate, skippedCollections: Int, onKeep: () -> Unit, onDelete: () -> Unit) {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(CardCornerRadius))
+            .background(NothingPanel)
+            .border(1.dp, NothingPanelBorder, RoundedCornerShape(CardCornerRadius))
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        when (fate) {
+            is ArchiveFate.Asking -> {
+                Title(stringResource(R.string.backup_import_archive_question), NothingWhite)
+                when {
+                    // The skipped collections exist nowhere else now
+                    skippedCollections > 0 -> Text(
+                        text = pluralStringResource(R.plurals.backup_import_archive_skipped_warning, skippedCollections, skippedCollections),
+                        style = NothingType.caption,
+                        color = NothingRed
+                    )
+                    fate.sizeBytes != null -> Body(
+                        stringResource(R.string.backup_import_archive_frees, Formatter.formatShortFileSize(context, fate.sizeBytes))
+                    )
+                }
+                fate.name?.let { Meta(it) }
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    NothingButton(
+                        text = stringResource(R.string.backup_import_archive_keep),
+                        onClick = onKeep,
+                        modifier = Modifier.weight(1f),
+                        variant = NothingButtonVariant.SECONDARY
+                    )
+                    NothingButton(
+                        text = stringResource(R.string.backup_import_archive_delete),
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f),
+                        variant = NothingButtonVariant.DANGER
+                    )
+                }
+            }
+            ArchiveFate.Kept -> ArchiveOutcome(NothingWhite, stringResource(R.string.backup_import_archive_kept))
+            is ArchiveFate.Deleted -> ArchiveOutcome(
+                NothingRed,
+                fate.sizeBytes?.let { stringResource(R.string.backup_import_archive_deleted_freed, Formatter.formatShortFileSize(context, it)) }
+                    ?: stringResource(R.string.backup_import_archive_deleted)
+            )
+            ArchiveFate.DeleteFailed -> ArchiveOutcome(NothingWhite, stringResource(R.string.backup_import_archive_delete_failed))
+        }
+    }
+}
+
+@Composable
+private fun ArchiveOutcome(led: Color, text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StatusLed(color = led, isPulsing = false, modifier = Modifier.size(8.dp))
+        Body(text)
+    }
 }
 
 @Composable
@@ -270,6 +355,8 @@ internal object PreviewImportActions : BackupImportActions {
     override fun onMediaAccessSettled() {}
     override fun onFolderPicked(treeUri: String) {}
     override fun onFolderSkipped() {}
+    override fun onArchiveKept() {}
+    override fun onArchiveDeleted() {}
     override fun onDismissed() {}
 }
 
@@ -333,13 +420,21 @@ private fun BackupWizardOutcomePreview() = PreviewStack {
     PreviewStep(BackupImportStep.Working(BackupImportProgress(done = 0, total = 0)))
     PreviewStep(
         BackupImportStep.Done(
-            BackupImportSummary(collections = 4, images = 312, unavailable = 0, skippedCollections = 0)
+            BackupImportSummary(collections = 4, images = 312, unavailable = 0, skippedCollections = 0),
+            ArchiveFate.Asking(name = PreviewImportPlan.archiveName, sizeBytes = 1_400_000_000)
+        )
+    )
+    PreviewStep(
+        BackupImportStep.Done(
+            BackupImportSummary(collections = 4, images = 312, unavailable = 0, skippedCollections = 0),
+            ArchiveFate.Deleted(sizeBytes = 1_400_000_000)
         )
     )
     // Both caveats at once, which is the tallest this step gets.
     PreviewStep(
         BackupImportStep.Done(
-            BackupImportSummary(collections = 3, images = 228, unavailable = 17, skippedCollections = 1)
+            BackupImportSummary(collections = 3, images = 228, unavailable = 17, skippedCollections = 1),
+            ArchiveFate.Asking(name = PreviewImportPlan.archiveName, sizeBytes = 1_400_000_000)
         )
     )
 }

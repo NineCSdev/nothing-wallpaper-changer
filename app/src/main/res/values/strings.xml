@@ -594,6 +594,20 @@
     <string name="backup_import_done_skipped">%1$d collection(s) skipped. Run the restore again to bring them back.</string>
     <string name="backup_import_start_service">Start rotation</string>
     <string name="backup_import_finish">Done</string>
+    <string name="backup_import_archive_question">KEEP THE BACKUP?</string>
+    <!-- %1$s = file size, e.g. "1.4 GB" -->
+    <string name="backup_import_archive_frees">Deleting it frees %1$s.</string>
+    <plurals name="backup_import_archive_skipped_warning">
+        <item quantity="one">It still holds the collection you skipped. Deleting it loses that collection for good.</item>
+        <item quantity="other">It still holds the %d collections you skipped. Deleting it loses them for good.</item>
+    </plurals>
+    <string name="backup_import_archive_keep">Keep</string>
+    <string name="backup_import_archive_delete">Delete</string>
+    <string name="backup_import_archive_kept">Backup kept.</string>
+    <string name="backup_import_archive_deleted">Backup deleted.</string>
+    <!-- %1$s = file size, e.g. "1.4 GB" -->
+    <string name="backup_import_archive_deleted_freed">Backup deleted. %1$s freed.</string>
+    <string name="backup_import_archive_delete_failed">Couldn\'t delete the backup. It\'s still where you saved it.</string>
     <string name="backup_import_failed_title">RESTORE STOPPED</string>
     <string name="backup_import_failed_not_archive">That file is not a backup made by this app.</string>
     <string name="backup_import_failed_newer">This backup was made by a newer version of the app.</string>

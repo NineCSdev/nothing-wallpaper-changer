@@ -41,6 +41,7 @@ class BackupImportViewModel @Inject constructor(
         const val TAG = "BackupImportViewModel"
         const val KEY_ARCHIVE = "backup_archive_uri"
         const val KEY_DECISIONS = "backup_folder_decisions"
+        const val KEY_SPENT_ARCHIVE = "backup_spent_archive_uri"
 
         const val DECISION_SEPARATOR = '|'
         const val SKIPPED = ""
@@ -57,6 +58,8 @@ class BackupImportViewModel @Inject constructor(
     private var plan: BackupImportPlan? = null
 
     init {
+        // The question died with the process, and with it the reason to hold the grant
+        releaseSpentArchive()
         savedState.get<String>(KEY_ARCHIVE)?.let { archive ->
             viewModelScope.launch {
                 if (importRecord.isCommitting()) {
@@ -82,7 +85,7 @@ class BackupImportViewModel @Inject constructor(
             }
             // Persisting the grant is what lets the wizard survive the activity recreation a SAF
             // picker can cause. A provider that will not offer one costs us that, not the restore.
-            runCatching { wallpaperSources.takePersistedGrant(uri) }
+            runCatching { wallpaperSources.takePersistedGrant(uri, write = true) }
                 .onFailure { Log.w(TAG, "No persistable grant for the chosen archive", it) }
             wallpaperSources.pinGrant(uri)
             readPlan(uri, resuming = false)
@@ -160,10 +163,16 @@ class BackupImportViewModel @Inject constructor(
                 _uiState.update { it.copy(step = BackupImportStep.Working(progress)) }
             }
                 .onSuccess { summary ->
+                    val question = if (importer.canDeleteArchive(archive)) {
+                        ArchiveFate.Asking(parsed.archiveName, importer.archiveSize(archive))
+                    } else {
+                        null
+                    }
                     // Saved state outlives the process, so a committed restore that is still
                     // resumable is one the next launch replays in full, unannounced
-                    releaseArchive()
-                    _uiState.update { it.copy(step = BackupImportStep.Done(summary)) }
+                    if (question != null) savedState[KEY_SPENT_ARCHIVE] = archive.toString()
+                    releaseArchive(keepGrant = question != null)
+                    _uiState.update { it.copy(step = BackupImportStep.Done(summary, question)) }
                 }
                 .onFailure { error -> fail(error) }
         }
@@ -175,21 +184,60 @@ class BackupImportViewModel @Inject constructor(
         _uiState.update { it.copy(step = BackupImportStep.Failed(failure), needsMediaAccess = false) }
     }
 
+    override fun onArchiveKept() {
+        if (answerArchive(ArchiveFate.Kept)) releaseSpentArchive()
+    }
+
+    override fun onArchiveDeleted() {
+        val archive = savedState.get<String>(KEY_SPENT_ARCHIVE) ?: return
+        val asked = asking() ?: return
+        // Taken before the delete starts, so a second tap finds nothing to delete
+        savedState.remove<String>(KEY_SPENT_ARCHIVE)
+        applicationScope.launch {
+            val deleted = importer.deleteArchive(archive.toUri())
+            answerArchive(if (deleted) ArchiveFate.Deleted(asked.sizeBytes) else ArchiveFate.DeleteFailed)
+            // Deleting a document revokes every grant on it, so only the pin is left to undo
+            if (deleted) wallpaperSources.unpinGrant(archive) else releaseGrant(archive)
+        }
+    }
+
+    private fun asking(): ArchiveFate.Asking? = (_uiState.value.step as? BackupImportStep.Done)?.archive as? ArchiveFate.Asking
+
+    private fun answerArchive(fate: ArchiveFate): Boolean {
+        var answered = false
+        _uiState.update { state ->
+            val done = state.step as? BackupImportStep.Done
+            if (done?.archive !is ArchiveFate.Asking) return@update state
+            answered = true
+            state.copy(step = done.copy(archive = fate))
+        }
+        return answered
+    }
+
     override fun onDismissed() {
         if (_uiState.value.step is BackupImportStep.Working) return
         _uiState.value = BackupImportUiState()
         plan = null
         releaseArchive()
+        releaseSpentArchive()
     }
 
-    private fun releaseArchive() {
+    private fun releaseArchive(keepGrant: Boolean = false) {
         val archive = savedState.get<String>(KEY_ARCHIVE) ?: return
         savedState.remove<String>(KEY_ARCHIVE)
         clearDecisions()
-        applicationScope.launch {
-            wallpaperSources.unpinGrant(archive)
-            wallpaperSources.releasePersistedGrant(archive)
-        }
+        if (!keepGrant) applicationScope.launch { releaseGrant(archive) }
+    }
+
+    private fun releaseSpentArchive() {
+        val archive = savedState.get<String>(KEY_SPENT_ARCHIVE) ?: return
+        savedState.remove<String>(KEY_SPENT_ARCHIVE)
+        applicationScope.launch { releaseGrant(archive) }
+    }
+
+    private suspend fun releaseGrant(archive: String) {
+        wallpaperSources.unpinGrant(archive)
+        wallpaperSources.releasePersistedGrant(archive)
     }
 
     private fun decisions(): Map<Int, FolderDecision> =
