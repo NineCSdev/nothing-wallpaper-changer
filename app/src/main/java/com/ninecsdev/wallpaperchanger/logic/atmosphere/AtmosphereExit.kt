@@ -80,9 +80,11 @@ class AtmosphereExit @Inject constructor(
         cropRule: CropRule,
         description: String
     ): Boolean {
-        val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = true) ?: return false
+        var unshaded: ByteArray? = null
+        val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = true) {
+            clean -> unshaded = Bitmaps.encodeForWallpaper(clean) } ?: return false
         return try {
-            setToBothScreens(rendered).also { applied ->
+            setToBothScreens(rendered, unshaded).also { applied ->
                 if (applied) {
                     wallpaperRecordStore.setAppliedWallpaperId(WallpaperDestination.BOTH.screens, wallpaper.id)
                     Log.i(TAG, "Left atmosphere by applying $description.")
@@ -93,10 +95,15 @@ class AtmosphereExit @Inject constructor(
         }
     }
 
-    private fun setToBothScreens(bitmap: Bitmap): Boolean = runCatching {
+    /** [unshadedHome]: the home screen's pixels when [bitmap] carries the lock screen's clock shade. */
+    private fun setToBothScreens(bitmap: Bitmap, unshadedHome: ByteArray?): Boolean = runCatching {
         val encoded = checkNotNull(Bitmaps.encodeForWallpaper(bitmap)) { "Could not encode the replacement wallpaper" }
-        val platformId = WallpaperManager.getInstance(appContext).setStream(ByteArrayInputStream(encoded), null, true, BOTH_SCREENS)
-        check(platformId != 0) { "The system refused the replacement wallpaper" }
+        val writes = if (unshadedHome == null) listOf(encoded to BOTH_SCREENS)
+        else listOf(encoded to WallpaperManager.FLAG_LOCK, unshadedHome to WallpaperManager.FLAG_SYSTEM)
+        val manager = WallpaperManager.getInstance(appContext)
+        writes.forEach { (bytes, flags) ->
+            check(manager.setStream(ByteArrayInputStream(bytes), null, true, flags) != 0) { "The system refused the replacement wallpaper" }
+        }
     }.onFailure { Log.e(TAG, "Could not apply the replacement wallpaper", it) }.isSuccess
 
 

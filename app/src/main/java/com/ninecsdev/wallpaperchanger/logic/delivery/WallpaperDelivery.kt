@@ -96,7 +96,13 @@ class WallpaperDelivery @Inject constructor(
 
         warnIfDesiringAtmosphere("applyWallpaper")
 
-        val rendered = renderer.renderForStatic(wallpaper, cropRule, onLock = address != WallpaperDestination.HOME) ?: return@withContext false
+        var unshaded: ByteArray? = null
+        val rendered = renderer.renderForStatic(
+            wallpaper,
+            cropRule,
+            onLock = address != WallpaperDestination.HOME,
+            beforeShade = if (address == WallpaperDestination.BOTH) { clean -> unshaded = Bitmaps.encodeForWallpaper(clean) } else null
+        ) ?: return@withContext false
 
         return@withContext try {
             val encoded = Bitmaps.encodeForWallpaper(rendered)
@@ -105,14 +111,12 @@ class WallpaperDelivery @Inject constructor(
                 return@withContext false
             }
 
-            val platformId = WallpaperManager.getInstance(appContext).setStream(
-                ByteArrayInputStream(encoded),
-                null,
-                true,
-                address.toFlags()
-            )
+            val home = unshaded
+            val writes = if (home == null) listOf(encoded to address.toFlags())
+            else listOf(encoded to WallpaperManager.FLAG_LOCK, home to WallpaperManager.FLAG_SYSTEM)
+            val manager = WallpaperManager.getInstance(appContext)
             // the system refused and setStream failed
-            if (platformId == 0) {
+            if (!writes.all { (bytes, flags) -> manager.setStream(ByteArrayInputStream(bytes), null, true, flags) != 0 }) {
                 Log.e(TAG, "The system refused wallpaper ${wallpaper.id} for $address.")
                 return@withContext false
             }
@@ -172,19 +176,20 @@ class WallpaperDelivery @Inject constructor(
             }
 
             val prepared = wallpaperBuffer.openPrepared(slot.screen) ?: return@withContext DeliveryOutcome.FAILED
+            // Lock first: once the lock screen has its own image, the home write leaves it alone
+            val unshadedHome = if (destination == WallpaperDestination.BOTH) wallpaperBuffer.openUnshadedHome() else null
+            val writes = if (unshadedHome == null) listOf(prepared to destination.toFlags())
+            else listOf(prepared to WallpaperManager.FLAG_LOCK, unshadedHome to WallpaperManager.FLAG_SYSTEM)
 
             // The platform write and our record of it are one step
-            val platformId = withContext(NonCancellable) {
-                val written = prepared.use { stream ->
-                    manager.setStream(
-                        stream,
-                        null,
-                        true,
-                        destination.toFlags()
-                    )
+            val written = withContext(NonCancellable) {
+                val ok = try {
+                    writes.all { (stream, flags) -> manager.setStream(stream, null, true, flags) != 0 }
+                } finally {
+                    writes.forEach { (stream, _) -> stream.close() }
                 }
 
-                if (written != 0) {
+                if (ok) {
                     wallpaperRecordStore.setAppliedWallpaperId(
                         screens = destination.screens,
                         wallpaperId = bufferedId,
@@ -192,11 +197,11 @@ class WallpaperDelivery @Inject constructor(
                         platformIds = destination.screens.associateWith { manager.getWallpaperId(it.flag) }
                     )
                 }
-                written
+                ok
             }
 
             // the system refused and setStream failed
-            if (platformId == 0) {
+            if (!written) {
                 Log.e(TAG, "The system refused prepared wallpaper $bufferedId for $destination.")
                 return@withContext DeliveryOutcome.FAILED
             }

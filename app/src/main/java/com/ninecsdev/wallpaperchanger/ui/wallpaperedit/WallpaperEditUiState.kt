@@ -8,6 +8,7 @@ data class WallpaperEditUiState(
     val wallpaper: WallpaperImage? = null,
     val entryFraming: EditParams? = null,
     val clockShade: ClockShade? = null,
+    val clockShadeOff: Boolean = false,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val shouldExit: Boolean = false,

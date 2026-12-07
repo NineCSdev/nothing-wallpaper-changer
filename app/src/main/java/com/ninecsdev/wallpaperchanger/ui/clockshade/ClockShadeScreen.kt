@@ -72,16 +72,6 @@ fun ClockShadeScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = stringResource(R.string.clock_shade_hint),
-                style = NothingType.overlayMessage,
-                color = NothingWhite,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .background(NothingBlack.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-            )
-
             DarknessSlider(darkness = shade.darkness, onChange = { shade = shade.copy(darkness = it) })
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

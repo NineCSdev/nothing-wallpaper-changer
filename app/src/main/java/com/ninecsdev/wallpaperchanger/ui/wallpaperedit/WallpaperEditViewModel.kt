@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import javax.inject.Inject
 
 // The zoom/offset state is gesture-driven and lives in the composable; it reaches save() only on confirm.
@@ -45,6 +47,8 @@ class WallpaperEditViewModel @Inject constructor(
         }
 
     private val _uiState = MutableStateFlow(WallpaperEditUiState(entryFraming = entryFraming))
+    // Fair, so rapid taps reach the database in the order they were made
+    private val clockShadeWrites = Mutex()
     val uiState: StateFlow<WallpaperEditUiState> = _uiState.asStateFlow()
 
     init {
@@ -55,21 +59,18 @@ class WallpaperEditViewModel @Inject constructor(
         viewModelScope.launch {
             val wp = repository.getWallpaperById(wallpaperId)
             val shade = appDataStore.getClockShade().takeIf { it.enabled }
-            _uiState.update { it.copy(wallpaper = wp, clockShade = shade, isLoading = false) }
+            _uiState.update { it.copy(wallpaper = wp, clockShade = shade, clockShadeOff = wp?.clockShadeOff ?: false, isLoading = false) }
         }
     }
 
     /**
-     * [zoom] 1.0 is cover/fill; offsets are normalized to -1..1. Writes only what changed.
-     * Exits without writing when nothing changed.
+     * [zoom] 1.0 is cover/fill; offsets are normalized to -1..1. Exits without writing when the
+     * framing is unchanged.
      */
     // TODO tests: see vault note tests/Busy-Flag Guard Tests
-    fun save(zoom: Float, offsetX: Float, offsetY: Float, clockShadeOff: Boolean) {
+    fun save(zoom: Float, offsetX: Float, offsetY: Float) {
         val wp = _uiState.value.wallpaper ?: return
-        val framingChanged = !matchesEditParams(wp.editParams ?: entryFraming, zoom, offsetX, offsetY)
-        val shadeChanged = clockShadeOff != wp.clockShadeOff
-
-        if (!framingChanged && !shadeChanged) {
+        if (matchesEditParams(wp.editParams ?: entryFraming, zoom, offsetX, offsetY)) {
             _uiState.update { it.copy(shouldExit = true, saveError = false) }
             return
         }
@@ -79,8 +80,7 @@ class WallpaperEditViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                if (framingChanged) repository.saveWallpaperEdit(wp, zoom, offsetX, offsetY)
-                if (shadeChanged) repository.setClockShadeOff(wp, clockShadeOff)
+                repository.saveWallpaperEdit(wp, zoom, offsetX, offsetY)
                 _uiState.update { it.copy(shouldExit = true) }
             } catch (e: CancellationException) {
                 throw e
@@ -90,6 +90,26 @@ class WallpaperEditViewModel @Inject constructor(
                 _uiState.update { it.copy(saveError = true) }
             } finally {
                 _uiState.update { it.copy(isSaving = false) }
+            }
+        }
+    }
+
+    /** Saved on the tap; a failed write flips the switch back. */
+    fun toggleClockShade() {
+        val wp = _uiState.value.wallpaper ?: return
+        val off = !_uiState.value.clockShadeOff
+        _uiState.update { it.copy(clockShadeOff = off, saveError = false) }
+
+        viewModelScope.launch {
+            try {
+                clockShadeWrites.withLock { repository.setClockShadeOff(wp, off) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Saving the clock shade switch failed", e)
+                _uiState.update { state ->
+                    if (state.clockShadeOff == off) state.copy(clockShadeOff = !off, saveError = true) else state.copy(saveError = true)
+                }
             }
         }
     }

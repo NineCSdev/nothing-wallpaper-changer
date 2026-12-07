@@ -221,7 +221,6 @@
         \n\nPuedes quitarla de un fondo concreto desde su editor. Si la misma colección rota en ambas pantallas,
         la pantalla de inicio también la muestra.
     </string>
-    <string name="clock_shade_hint">ARRASTRA PARA DESPLAZAR</string>
     <string name="clock_shade_darkness">OSCURIDAD</string>
     <string name="clock_shade_save">GUARDAR</string>
 

@@ -89,7 +89,7 @@ class WallpaperRenderer @Inject constructor(
     }
 
     /** Null when the render gets no shade: switched off, opted out, or not reaching the lock screen. */
-    private suspend fun clockShadeFor(wallpaper: WallpaperImage, onLock: Boolean): ClockShade? {
+    internal suspend fun clockShadeFor(wallpaper: WallpaperImage, onLock: Boolean): ClockShade? {
         if (!onLock || wallpaper.clockShadeOff) return null
         return appDataStore.getClockShade().takeIf { it.enabled }
     }
@@ -97,10 +97,16 @@ class WallpaperRenderer @Inject constructor(
     /**
      * The caller owns the bitmap and must recycle it. Returns pixels rather than a file because
      * callers encode them in memory for `setStream`. [onLock]: the write includes the lock screen, so it gets the clock shade.
+     * [beforeShade] sees the finished pixels just before the shade is drawn into them, and only when one is.
      */
-    suspend fun renderForStatic(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean): Bitmap? {
+    suspend fun renderForStatic(
+        wallpaper: WallpaperImage,
+        cropRule: CropRule,
+        onLock: Boolean,
+        beforeShade: (suspend (Bitmap) -> Unit)? = null
+    ): Bitmap? {
         return try {
-            renderStatic(wallpaper, cropRule, onLock)
+            renderStatic(wallpaper, cropRule, onLock, beforeShade)
         } catch (e: CancellationException) {
             // A canceled render must abort, not be reported as a failed one
             throw e
@@ -126,12 +132,24 @@ class WallpaperRenderer @Inject constructor(
     }
 
     /** [renderScreenFitted] plus static framing. Failures propagate so callers can classify them. */
-    internal suspend fun renderStatic(wallpaper: WallpaperImage, cropRule: CropRule, onLock: Boolean): Bitmap? {
+    internal suspend fun renderStatic(
+        wallpaper: WallpaperImage,
+        cropRule: CropRule,
+        onLock: Boolean,
+        beforeShade: (suspend (Bitmap) -> Unit)? = null
+    ): Bitmap? {
         val screenBitmap = renderScreenFitted(wallpaper, cropRule) ?: return null
         val framing = framing(WallpaperMode.STATIC)
         val visible = visibleWindow(screenBitmap.width, screenBitmap.height, framing, WallpaperMode.STATIC)
         val framed = frameAndRecycle(screenBitmap, framing)
-        clockShadeFor(wallpaper, onLock)?.let { ClockShadeSpot.draw(Canvas(framed), visible, it) }
+        val shade = clockShadeFor(wallpaper, onLock) ?: return framed
+        try {
+            beforeShade?.invoke(framed)
+        } catch (e: Throwable) {
+            framed.recycle()
+            throw e
+        }
+        ClockShadeSpot.draw(Canvas(framed), visible, shade)
         return framed
     }
 

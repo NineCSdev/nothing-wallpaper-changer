@@ -13,6 +13,7 @@ fun WallpaperEditRoute(onBack: () -> Unit) {
     WallpaperEditScreen(
         uiState = uiState,
         onSave = viewModel::save,
+        onToggleClockShade = viewModel::toggleClockShade,
         onReset = viewModel::resetAndExit,
         onBack = onBack
     )

@@ -227,7 +227,6 @@
         \n\nTurn it off for a single wallpaper from its editor. When the same collection rotates on both screens,
         the home screen shows it too.
     </string>
-    <string name="clock_shade_hint">DRAG TO MOVE</string>
     <string name="clock_shade_darkness">DARKNESS</string>
     <string name="clock_shade_save">SAVE</string>
 

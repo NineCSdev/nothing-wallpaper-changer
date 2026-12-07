@@ -71,7 +71,8 @@ import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.components.matchesEditPar
 @Composable
 fun WallpaperEditScreen(
     uiState: WallpaperEditUiState,
-    onSave: (zoom: Float, offsetX: Float, offsetY: Float, clockShadeOff: Boolean) -> Unit,
+    onSave: (zoom: Float, offsetX: Float, offsetY: Float) -> Unit,
+    onToggleClockShade: () -> Unit,
     onReset: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -83,9 +84,6 @@ fun WallpaperEditScreen(
 
     // Saved params the current values are compared against (dirty check) and the undo floor
     var baseline by remember { mutableStateOf(EditParams(zoom = 1f, offsetX = 0f, offsetY = 0f)) }
-    // Kept out of the undo history: it is a switch, not a framing
-    var clockShadeOff by remember { mutableStateOf(false) }
-    var baselineClockShadeOff by remember { mutableStateOf(false) }
     val history = remember { EditHistory() }
 
     var showControls by remember { mutableStateOf(false) }
@@ -101,8 +99,6 @@ fun WallpaperEditScreen(
             offsetY = coerceOffset(saved.offsetY)
             baseline = saved.copy(zoom = zoom, offsetX = offsetX, offsetY = offsetY)
             history.reset(baseline)
-            clockShadeOff = wp.clockShadeOff
-            baselineClockShadeOff = wp.clockShadeOff
         }
     }
 
@@ -118,8 +114,7 @@ fun WallpaperEditScreen(
         offsetY = g.offsetY
     }
 
-    val hasUnsavedChanges = wallpaper != null &&
-        (!matchesEditParams(baseline, zoom, offsetX, offsetY) || clockShadeOff != baselineClockShadeOff)
+    val hasUnsavedChanges = wallpaper != null && !matchesEditParams(baseline, zoom, offsetX, offsetY)
     val isSaveEnabled = hasUnsavedChanges && !uiState.isSaving
 
     val currentParams = { EditParams(zoom = zoom, offsetX = offsetX, offsetY = offsetY) }
@@ -154,15 +149,15 @@ fun WallpaperEditScreen(
             isSaveEnabled = isSaveEnabled,
             showControls = showControls,
             clockShade = uiState.clockShade,
-            clockShadeOff = clockShadeOff,
-            onToggleClockShade = { clockShadeOff = !clockShadeOff },
+            clockShadeOff = uiState.clockShadeOff,
+            onToggleClockShade = onToggleClockShade,
             onZoomChange = setZoom,
             onOffsetXChange = setOffsetX,
             onOffsetYChange = setOffsetY,
             onGestureTransform = onGestureTransform,
             onCommitEdit = commitEdit,
             onToggleControls = { showControls = !showControls },
-            onSave = { onSave(zoom, offsetX, offsetY, clockShadeOff) },
+            onSave = { onSave(zoom, offsetX, offsetY) },
             onUndo = undoEdit,
             onReset = onReset,
             onBack = guardedBack
@@ -532,7 +527,8 @@ private fun WallpaperEditScreenPreview() {
                 wallpaper = sampleWallpaper,
                 isLoading = false
             ),
-            onSave = { _, _, _, _ -> },
+            onSave = { _, _, _ -> },
+            onToggleClockShade = {},
             onReset = {},
             onBack = {}
         )
@@ -555,7 +551,8 @@ private fun WallpaperEditScreenResetPreview() {
                 wallpaper = sampleWallpaper,
                 isLoading = false
             ),
-            onSave = { _, _, _, _ -> },
+            onSave = { _, _, _ -> },
+            onToggleClockShade = {},
             onReset = {},
             onBack = {}
         )
@@ -578,7 +575,8 @@ private fun WallpaperEditScreenSavingPreview() {
                 isLoading = false,
                 isSaving = true
             ),
-            onSave = { _, _, _, _ -> },
+            onSave = { _, _, _ -> },
+            onToggleClockShade = {},
             onReset = {},
             onBack = {}
         )
@@ -601,7 +599,8 @@ private fun WallpaperEditScreenErrorPreview() {
                 isLoading = false,
                 saveError = true
             ),
-            onSave = { _, _, _, _ -> },
+            onSave = { _, _, _ -> },
+            onToggleClockShade = {},
             onReset = {},
             onBack = {}
         )
@@ -617,7 +616,8 @@ private fun WallpaperEditScreenLoadingPreview() {
                 wallpaper = null,
                 isLoading = true
             ),
-            onSave = { _, _, _, _ -> },
+            onSave = { _, _, _ -> },
+            onToggleClockShade = {},
             onReset = {},
             onBack = {}
         )

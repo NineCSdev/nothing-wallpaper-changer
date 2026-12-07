@@ -7,8 +7,10 @@ import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.WallpaperModeResolver
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.AtmosphereSource
 import com.ninecsdev.wallpaperchanger.logic.render.WallpaperRenderer
+import com.ninecsdev.wallpaperchanger.logic.rotation.RotationSlotResolver
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
+import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
 import com.ninecsdev.wallpaperchanger.util.Bitmaps
@@ -38,14 +40,16 @@ sealed class BufferPreparationResult {
  * Owns what is prepared for each screen's next rotation; a rotation that writes both screens prepares
  * on the lock screen's. There only one shape exists at a time (a WebP buffer for static, a staged
  * container with seeds for atmosphere), so which file exists records which mode prepared it. The home
- * screen's is always a WebP buffer, since only the lock screen's rotation feeds the engine.
+ * screen's is always a WebP buffer, since only the lock screen's rotation feeds the engine. A static
+ * buffer for both screens that carries the clock shade comes with a copy without it for the home screen.
  */
 @Singleton
 class WallpaperBuffer @Inject constructor(
     @param:ApplicationContext private val appContext: Context,
     private val wallpaperRecordStore: WallpaperRecordStore,
     private val modeResolver: WallpaperModeResolver,
-    private val renderer: WallpaperRenderer
+    private val renderer: WallpaperRenderer,
+    private val rotationSlotResolver: RotationSlotResolver
 ) {
     private companion object {
         const val TAG = "WallpaperBuffer"
@@ -58,8 +62,12 @@ class WallpaperBuffer @Inject constructor(
 
     private val WallpaperScreen.suffix: String get() = if (this == WallpaperScreen.LOCK) "" else "_home"
 
+    private val unshadedFile: File get() = File(appContext.cacheDir, "buffer_next_unshaded.webp")
+
+    private val unshadedTempFile: File get() = File(appContext.cacheDir, "buffer_temp_unshaded.webp")
+
     /** Files a cache clear must leave alone, finished and in-flight. */
-    fun bufferFiles(): Set<File> = WallpaperScreen.entries.flatMapTo(mutableSetOf()) { listOf(getBufferFile(it), getTempFile(it)) }
+    fun bufferFiles(): Set<File> = WallpaperScreen.entries.flatMapTo(mutableSetOf(unshadedFile, unshadedTempFile)) { listOf(getBufferFile(it), getTempFile(it)) }
 
     /** Null when nothing usable is prepared. */
     suspend fun preparedCollectionId(screen: WallpaperScreen): Long? = wallpaperRecordStore.snapshot().of(screen).bufferedCollectionId
@@ -84,6 +92,10 @@ class WallpaperBuffer @Inject constructor(
 
         Log.w(TAG, "No static buffer; applying the staged atmosphere delivery, framed for the engine.")
         ByteArrayInputStream(staged.imageBytes)
+    }
+
+    suspend fun openUnshadedHome(): InputStream? = withContext(Dispatchers.IO) {
+        unshadedFile.takeIf { it.exists() }?.inputStream()
     }
 
     /**
@@ -147,17 +159,29 @@ class WallpaperBuffer @Inject constructor(
         cropRule: CropRule,
         reuse: Boolean
     ): BufferPreparationResult {
-        // A rotation writing both screens prepares on the lock screen's, so home shows its shade too
         val onLock = screen == WallpaperScreen.LOCK
         val renderKey = renderer.renderKey(wallpaper, cropRule, onLock)
-        if (reuse && getBufferFile(screen).exists() && wallpaperRecordStore.snapshot().of(screen).bufferedRenderKey == renderKey) {
+        val needsUnshaded = onLock && writesBothScreens() && renderer.clockShadeFor(wallpaper, onLock = true) != null
+        if (reuse && getBufferFile(screen).exists() && unshadedFile.exists() == needsUnshaded &&
+            wallpaperRecordStore.snapshot().of(screen).bufferedRenderKey == renderKey
+        ) {
             return BufferPreparationResult.Success
         }
 
-        val rendered = renderer.renderStatic(wallpaper, cropRule, onLock) ?: return BufferPreparationResult.Failure(definitive = false)
+        // Gone before the lock buffer changes, so it can never pair with another image
+        if (onLock) deleteUnshaded()
+        var unshaded: ByteArray? = null
+        val rendered = renderer.renderStatic(
+            wallpaper,
+            cropRule,
+            onLock,
+            beforeShade = if (needsUnshaded) { clean -> unshaded = Bitmaps.compressToBytes(clean, quality = COMPRESSION_QUALITY) } else null
+        ) ?: return BufferPreparationResult.Failure(definitive = false)
         try {
             if (screen == WallpaperScreen.LOCK) AtmosphereSource.clearPending(appContext.filesDir)
             writeBuffer(screen, rendered)
+            // After the lock buffer: a crash between leaves both screens shaded once, never a mismatched pair
+            unshaded?.let { writeUnshaded(it) }
             Log.d(TAG, "Prepared wallpaper ${wallpaper.id} for $screen: ${getBufferFile(screen).length() / 1024} KB, $cropRule")
             wallpaperRecordStore.setBufferedWallpaper(screen, wallpaper.id, wallpaper.collectionId, renderKey)
         } finally {
@@ -166,7 +190,20 @@ class WallpaperBuffer @Inject constructor(
         return BufferPreparationResult.Success
     }
 
+    private suspend fun writesBothScreens(): Boolean = rotationSlotResolver.current().any { it.screen == WallpaperScreen.LOCK && it.address == WallpaperDestination.BOTH }
+
+    private fun deleteUnshaded() {
+        if (unshadedFile.exists() && !unshadedFile.delete()) {
+            Log.w(TAG, "Could not delete the unshaded home copy")
+        }
+    }
+
+    private suspend fun writeUnshaded(bytes: ByteArray) = withContext(Dispatchers.IO) {
+        writeAtomically(unshadedTempFile, unshadedFile) { temp -> temp.writeBytes(bytes) }
+    }
+
     private fun discardStaticBuffer() {
+        deleteUnshaded()
         val buffer = getBufferFile(WallpaperScreen.LOCK)
         if (buffer.exists() && !buffer.delete()) {
             Log.w(TAG, "Could not delete the static buffer")
