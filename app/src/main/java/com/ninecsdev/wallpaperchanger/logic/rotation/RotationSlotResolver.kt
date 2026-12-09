@@ -13,14 +13,34 @@ import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private fun isSplit(lockCollectionId: Long?, homeCollectionId: Long?) =
+    lockCollectionId != null && homeCollectionId != null && lockCollectionId != homeCollectionId
+
 /** The screens that rotate in static delivery: a different collection per screen covers both, whatever the setting says. */
 internal fun effectiveDestination(
     destination: WallpaperDestination,
     lockCollectionId: Long?,
     homeCollectionId: Long?
 ): WallpaperDestination {
-    val isSplit = lockCollectionId != null && homeCollectionId != null && lockCollectionId != homeCollectionId
-    return if (isSplit) WallpaperDestination.BOTH else destination
+    return if (isSplit(lockCollectionId, homeCollectionId)) WallpaperDestination.BOTH else destination
+}
+
+/**
+ * The screens a switch made outside the app's picker assigns. Without a split, both,
+ * with one, only the destination's screen. Atmosphere draws from the lock collection.
+ */
+// TODO tests: see vault note tests/Rotation Slot Tests.md (switch target)
+internal fun switchTarget(
+    effectiveMode: WallpaperMode,
+    destination: WallpaperDestination,
+    lockCollectionId: Long?,
+    homeCollectionId: Long?
+): WallpaperDestination {
+    return when {
+        !isSplit(lockCollectionId, homeCollectionId) -> WallpaperDestination.BOTH
+        effectiveMode == WallpaperMode.STATIC && destination == WallpaperDestination.HOME -> WallpaperDestination.HOME
+        else -> WallpaperDestination.LOCK
+    }
 }
 
 /**
@@ -70,6 +90,11 @@ class RotationSlotResolver @Inject constructor(
     suspend fun current(): List<RotationSlot> {
         val (lock, home) = repository.assignedCollectionIdsFlow().first()
         return resolveSlots(wallpaperModeResolver.effectiveMode(), appDataStore.getWallpaperDestination(), lock, home)
+    }
+
+    suspend fun switchTarget(): WallpaperDestination {
+        val (lock, home) = repository.assignedCollectionIdsFlow().first()
+        return switchTarget(wallpaperModeResolver.effectiveMode(), appDataStore.getWallpaperDestination(), lock, home)
     }
 
     suspend fun effectiveDestination(): WallpaperDestination {

@@ -449,6 +449,8 @@ class BackupImporter @Inject constructor(
             // Past the point of no return: everything below is repairable, so log instead of throwing
             runCatching { applySettings(resolved.manifest.settings) }
                 .onFailure { Log.e(TAG, "Restored the rows but could not write the archive's settings", it) }
+            runCatching { appDataStore.clearCollectionTile() }
+                .onFailure { Log.e(TAG, "Restored the install but could not clear the collection tile", it) }
             runCatching { moveIntoPlace(staging) }
                 .onFailure { Log.e(TAG, "Restored the rows but could not move the staged images into place", it) }
             runCatching { repository.reconcileStorage() }

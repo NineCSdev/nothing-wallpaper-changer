@@ -25,5 +25,6 @@ data class CollectionListUiState(
     val globalRotationPolicy: RotationPolicy = RotationPolicy.PerLock,
     val isProcessing: Boolean = false,
     /** True when the last collection-creation attempt failed; reset on the next attempt or when the modal closes. */
-    val createError: Boolean = false
+    val createError: Boolean = false,
+    val collectionTileTargetId: Long? = null
 )

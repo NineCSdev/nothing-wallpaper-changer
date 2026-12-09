@@ -154,6 +154,8 @@ class RotationService : Service() {
             )
 
             startNotificationCollector()
+            // Outlives a pause: a switch is the user asking, so it shows even when rotation is paused
+            startSwitchCollector()
 
             // Re-asks: the engine took seconds to come up and Battery Saver may have arrived meanwhile.
             applyLifecycleAction(serviceLifecycle.onIntent(ServiceIntent.EngineReady))
@@ -185,6 +187,8 @@ class RotationService : Service() {
         // Stops a late notify() from outliving stopForeground(STOP_FOREGROUND_REMOVE) as an
         // undismissable notification with no service behind it.
         notificationJob?.cancel()
+        stopRotationTriggers()
+        switchJob?.cancel()
 
         serviceScope.launch {
             revertToDefaultIfRequested()
@@ -228,13 +232,12 @@ class RotationService : Service() {
 
         rotationScheduler.setScreenOn((getSystemService(POWER_SERVICE) as PowerManager).isInteractive)
         rotationScheduler.start(serviceScope)
-        startSwitchCollector()
     }
 
     private fun startSwitchCollector() {
         switchJob?.cancel()
         switchJob = serviceScope.launch(Dispatchers.IO) {
-            // Slots that were ready when rotation started are not switches
+            // Slots that were ready when the service started are not switches
             var previous = magazine.readySlots.first()
             magazine.readySlots.collect { ready ->
                 val switched = ready - previous
@@ -272,8 +275,6 @@ class RotationService : Service() {
 
     private fun stopRotationTriggers() {
         rotationScheduler.stop()
-        switchJob?.cancel()
-        switchJob = null
 
         val receiver = screenStateReceiver ?: return
         unregisterReceiver(receiver)

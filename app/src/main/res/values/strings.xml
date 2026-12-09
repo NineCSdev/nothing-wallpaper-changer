@@ -421,6 +421,8 @@
     <string name="collection_menu_set_lock">SET FOR LOCK SCREEN</string>
     <string name="collection_menu_set_home">SET FOR HOME SCREEN</string>
     <string name="collection_menu_edit">EDIT COLLECTION</string>
+    <string name="collection_menu_add_shortcut">ADD TO HOME SCREEN</string>
+    <string name="collection_menu_use_for_tile">USE FOR QUICK SETTINGS TILE</string>
 
     <!-- Delete confirmation overlay -->
     <string name="action_delete">DELETE</string>
@@ -472,6 +474,26 @@
     <string name="tile_no_collection_message">No collection active. Please set one up in the app.</string>
     <string name="tile_dialog_open_app">Open App</string>
     <string name="tile_dialog_cancel">Cancel</string>
+    <string name="tile_next_label">Next wallpaper</string>
+    <string name="tile_next_subtitle_off">Rotation off</string>
+    <string name="tile_collection_label">Collection</string>
+    <string name="tile_collection_subtitle_choose">Tap to choose</string>
+    <string name="tile_collection_subtitle_switch">Tap to switch</string>
+    <string name="tile_collection_subtitle_back">Tap to go back</string>
+    <string name="tile_collection_dialog_title">Collection for this tile</string>
+    <string name="shortcut_next_short">Next</string>
+    <string name="shortcut_next_long">Next wallpaper</string>
+    <string name="shortcut_switch_long">Switch to %1$s</string>
+    <string name="quick_next_on_lock">Next wallpaper set. It shows on lock.</string>
+    <string name="quick_switched">Switched to %1$s</string>
+    <string name="quick_switched_rotation_off">Switched to %1$s. Rotation is off, so nothing changes until you start it.</string>
+    <string name="quick_rotation_off">Rotation is off. Start it in the app first.</string>
+    <string name="quick_busy">Still preparing the next wallpaper</string>
+    <string name="quick_nothing_ready">Nothing ready to show yet</string>
+    <string name="quick_collection_gone">This collection no longer exists</string>
+    <string name="quick_nothing_to_return_to">No previous collection to go back to</string>
+    <string name="quick_already_showing">%1$s is already showing</string>
+    <string name="quick_pin_unsupported">This launcher cannot add shortcuts</string>
 
     <!-- Atmosphere live wallpaper -->
     <string name="atmosphere_wallpaper_label">Atmosphere effect</string>

@@ -97,4 +97,34 @@ class RotationSlotTest {
         val after = resolveSlots(STATIC, BOTH, a, b).first { it.collectionId == a }
         assertEquals(before.screen, after.screen)
     }
+
+    // --- What a switch from a tile or shortcut assigns ---
+
+    @Test
+    fun `without a split a switch takes both screens and the destination still decides what rotates`() {
+        for (destination in WallpaperDestination.entries) {
+            assertEquals(BOTH, switchTarget(STATIC, destination, a, a))
+            // Both screens on the new collection rotate exactly the screens they did before
+            assertEquals(
+                resolveSlots(STATIC, destination, a, a).map { it.address },
+                resolveSlots(STATIC, destination, b, b).map { it.address }
+            )
+        }
+    }
+
+    @Test
+    fun `with a split a switch replaces only the destination's screen and the split survives`() {
+        assertEquals(LOCK, switchTarget(STATIC, LOCK, a, b))
+        assertEquals(HOME, switchTarget(STATIC, HOME, a, b))
+        assertEquals(LOCK, switchTarget(STATIC, BOTH, a, b))
+        // Switching the lock screen to a third collection keeps two slots
+        assertEquals(2, resolveSlots(STATIC, LOCK, 3L, b).size)
+    }
+
+    @Test
+    fun `in atmosphere a split stays dormant and a switch takes the lock screen`() {
+        for (destination in WallpaperDestination.entries) {
+            assertEquals(LOCK, switchTarget(ATMOSPHERE, destination, a, b))
+        }
+    }
 }

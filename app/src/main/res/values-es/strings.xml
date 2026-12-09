@@ -422,6 +422,8 @@
     <string name="collection_menu_set_lock">PONER EN BLOQUEO</string>
     <string name="collection_menu_set_home">PONER EN INICIO</string>
     <string name="collection_menu_edit">EDITAR COLECCIÓN</string>
+    <string name="collection_menu_add_shortcut">AÑADIR A INICIO</string>
+    <string name="collection_menu_use_for_tile">USAR EN AJUSTES RÁPIDOS</string>
 
     <!-- Delete confirmation overlay -->
     <string name="action_delete">ELIMINAR</string>
@@ -473,6 +475,26 @@
     <string name="tile_no_collection_message">No hay colección activa. Configura una en la app.</string>
     <string name="tile_dialog_open_app">Abrir App</string>
     <string name="tile_dialog_cancel">Cancelar</string>
+    <string name="tile_next_label">Siguiente fondo</string>
+    <string name="tile_next_subtitle_off">Rotación apagada</string>
+    <string name="tile_collection_label">Colección</string>
+    <string name="tile_collection_subtitle_choose">Toca para elegir</string>
+    <string name="tile_collection_subtitle_switch">Toca para cambiar</string>
+    <string name="tile_collection_subtitle_back">Toca para volver</string>
+    <string name="tile_collection_dialog_title">Colección para este botón</string>
+    <string name="shortcut_next_short">Siguiente</string>
+    <string name="shortcut_next_long">Siguiente fondo</string>
+    <string name="shortcut_switch_long">Cambiar a %1$s</string>
+    <string name="quick_next_on_lock">Siguiente fondo listo. Se verá al bloquear.</string>
+    <string name="quick_switched">Cambiado a %1$s</string>
+    <string name="quick_switched_rotation_off">Cambiado a %1$s. La rotación está apagada: no cambiará nada hasta que la inicies.</string>
+    <string name="quick_rotation_off">La rotación está apagada. Iníciala primero en la app.</string>
+    <string name="quick_busy">Aún se está preparando el siguiente fondo</string>
+    <string name="quick_nothing_ready">Todavía no hay nada listo</string>
+    <string name="quick_collection_gone">Esta colección ya no existe</string>
+    <string name="quick_nothing_to_return_to">No hay colección anterior a la que volver</string>
+    <string name="quick_already_showing">%1$s ya se está mostrando</string>
+    <string name="quick_pin_unsupported">Tu launcher no permite añadir accesos directos</string>
 
     <!-- Atmosphere live wallpaper -->
     <string name="atmosphere_wallpaper_label">Efecto Atmosphere</string>

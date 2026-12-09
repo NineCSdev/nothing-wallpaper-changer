@@ -20,4 +20,7 @@ sealed class ServiceState {
     data object DisabledPowerSave : ServiceState()
 
     data object DisabledNoCollection : ServiceState()
+
+    val isRotating: Boolean
+        get() = this is Running || this is Paused || this is PausedDnd
 }

@@ -20,20 +20,12 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
-import kotlin.time.Duration.Companion.milliseconds
 
 /** Quick settings tile. It is an active tile, so the panel never binds it; [TilePublisher] requests redraws. */
 @AndroidEntryPoint
 class WallpaperTileService : TileService() {
-
-    private companion object {
-        /** How long a tap waits for the state to resolve before it is given up on. */
-        const val RESOLVE_TIMEOUT_MS = 3_000L
-    }
 
     private val tag = "WallpaperTileService"
     @Inject lateinit var serviceLifecycle: ServiceLifecycle
@@ -73,11 +65,9 @@ class WallpaperTileService : TileService() {
         }
 
         serviceScope.launch {
-            val state = withTimeoutOrNull(RESOLVE_TIMEOUT_MS.milliseconds) {
-                serviceLifecycle.serviceState.filterNotNull().first()
-            }
+            val state = serviceLifecycle.awaitServiceState()
             if (state == null) {
-                Log.w(tag, "Tap dropped: state did not resolve within ${RESOLVE_TIMEOUT_MS}ms")
+                Log.w(tag, "Tap dropped: state did not resolve in time")
             } else {
                 act(state, shown)
             }

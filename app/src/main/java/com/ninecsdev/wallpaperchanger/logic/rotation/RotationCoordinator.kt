@@ -13,6 +13,7 @@ import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.policyOr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -50,6 +51,9 @@ class RotationCoordinator @Inject constructor(
     companion object {
         private const val TAG = "RotationCoordinator"
         private const val SWITCH_TAG = "CollectionSwitch"
+        private const val NEXT_TAG = "NextWallpaper"
+        private const val REVERT_TAG = "RevertToDefault"
+        private const val REVERT_RETRY_DELAY_MS = 100L
 
         /** Upper bound on the swap pipeline, so a wedged read cannot leave the guard latched forever. */
         const val WORK_TIMEOUT_MS = 30_000L
@@ -80,6 +84,13 @@ class RotationCoordinator @Inject constructor(
      */
     // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
     suspend fun applySwitch(slot: RotationSlot): RotationOutcome = guarded(SWITCH_TAG) { switchGuarded(slot) }
+
+    /**
+     * Shows every slot's prepared image now, whatever its rotation policy, even while rotation is paused:
+     * the user asked for it. Shares the rotation guard, and the caller reports [RotationOutcome.ALREADY_RUNNING].
+     */
+    // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md (next wallpaper)
+    suspend fun showNextNow(): RotationOutcome = guarded(NEXT_TAG) { nextGuarded() }
 
     private suspend fun guarded(logTag: String, work: suspend () -> RotationOutcome): RotationOutcome {
         if (!isWorkInProgress.compareAndSet(false, true)) {
@@ -176,20 +187,36 @@ class RotationCoordinator @Inject constructor(
         // Lock-only shows nothing until the next lock, which the zeroed anchor already makes due
         if (!atmosphere && slot.address == WallpaperDestination.LOCK) return RotationOutcome.NOT_DONE
 
+        if (!showNow(SWITCH_TAG, slot, atmosphere)) return RotationOutcome.NOT_DONE
+        magazine.refillDiskBuffer(slot.screen)
+        return RotationOutcome.ROTATED
+    }
+
+    private suspend fun nextGuarded(): RotationOutcome {
+        val slots = rotationSlotResolver.current()
+        val atmosphere = wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE
+
+        // Every slot is applied before any refill, so the second screen never waits on a render
+        val shown = slots.filter { showNow(NEXT_TAG, it, atmosphere) }
+        shown.forEach { magazine.refillDiskBuffer(it.screen) }
+        return if (shown.isEmpty()) RotationOutcome.NOT_DONE else RotationOutcome.ROTATED
+    }
+
+    /** Shows [slot]'s prepared image at once and stamps its rotation clock; the caller refills. */
+    private suspend fun showNow(logTag: String, slot: RotationSlot, atmosphere: Boolean): Boolean {
         val applied = magazine.withBufferFor(slot) {
             if (!atmosphere) wallpaperDelivery.applyBufferWallpaper(slot)
             else if (atmosphereDelivery.deliverPreparedNow()) DeliveryOutcome.SHOWN
             else DeliveryOutcome.FAILED
         }
         if (applied != DeliveryOutcome.SHOWN) {
-            Log.w(TAG, "$SWITCH_TAG: nothing shown for collection ${collection.id} ($applied); the next trigger will.")
-            return RotationOutcome.NOT_DONE
+            Log.w(TAG, "$logTag: nothing shown for collection ${slot.collectionId} on ${slot.address} ($applied).")
+            return false
         }
 
-        Log.i(TAG, "$SWITCH_TAG: showed collection ${collection.id} on ${slot.address}.")
-        repository.markWallpaperChanged(collection.id)
-        magazine.refillDiskBuffer(slot.screen)
-        return RotationOutcome.ROTATED
+        Log.i(TAG, "$logTag: showed collection ${slot.collectionId} on ${slot.address}.")
+        repository.markWallpaperChanged(slot.collectionId)
+        return true
     }
 
     /**
@@ -216,10 +243,17 @@ class RotationCoordinator @Inject constructor(
 
     /**
      * What a service stop does: each slot lands on its own collection's default override, else the global
-     * default. Slots that land on the same image share one write.
+     * default. Slots that land on the same image share one write. Waits out an apply already in flight, so
+     * the default is the last image written.
      */
     // TODO tests: see vault note tests/Default Wallpaper Membership Tests.md (per-collection override)
     suspend fun revertToDefault() {
+        while (guarded(REVERT_TAG) { revertGuarded(); RotationOutcome.ROTATED } == RotationOutcome.ALREADY_RUNNING) {
+            delay(REVERT_RETRY_DELAY_MS.milliseconds)
+        }
+    }
+
+    private suspend fun revertGuarded() {
         val slots = rotationSlotResolver.current()
         if (slots.isEmpty()) {
             wallpaperDelivery.applyDefaultWallpaper()

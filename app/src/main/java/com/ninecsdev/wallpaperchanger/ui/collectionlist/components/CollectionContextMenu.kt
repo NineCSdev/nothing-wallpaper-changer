@@ -41,6 +41,9 @@ internal fun CollectionTileContextMenu(
     isSplit: Boolean,
     onTogglePin: () -> Unit,
     onAssign: (WallpaperDestination) -> Unit,
+    isTileTarget: Boolean,
+    onAddShortcut: () -> Unit,
+    onUseForTile: () -> Unit,
     onEdit: () -> Unit,
     tile: @Composable (onLongClick: () -> Unit) -> Unit
 ) {
@@ -95,6 +98,15 @@ internal fun CollectionTileContextMenu(
                     onClick = { expanded = false; onAssign(WallpaperDestination.BOTH) }
                 )
             }
+            ContextMenuItem(
+                label = stringResource(R.string.collection_menu_add_shortcut),
+                onClick = { expanded = false; onAddShortcut() }
+            )
+            ContextMenuItem(
+                label = stringResource(R.string.collection_menu_use_for_tile),
+                enabled = !isTileTarget,
+                onClick = { expanded = false; onUseForTile() }
+            )
             ContextMenuItem(
                 label = stringResource(R.string.collection_menu_edit),
                 onClick = { expanded = false; onEdit() }

@@ -60,6 +60,7 @@ class ServiceLifecycle @Inject constructor(
 
         /** How long an optimistic `Loading` may stand before it is cleared. */
         const val START_TIMEOUT_MS = 5_000L
+        const val RESOLVE_TIMEOUT_MS = 3_000L
         const val REJECT_STILL_STOPPING = "service is still stopping"
 
         /** The system-wide DND level. Zero is off; other values are partial filters we count as DND. */
@@ -157,6 +158,9 @@ class ServiceLifecycle @Inject constructor(
     ) { raw, persistedRunning, isAlive, powerSaveBlocking, hasActiveCollection ->
         resolve(raw, persistedRunning, isAlive, powerSaveBlocking, hasActiveCollection)
     }.stateIn(scope, SharingStarted.Eagerly, null)
+
+    suspend fun awaitServiceState(): ServiceState? =
+        withTimeoutOrNull(RESOLVE_TIMEOUT_MS.milliseconds) { serviceState.filterNotNull().first() }
 
     init {
         // Clears a stale persisted "running" (crash/kill without onDestroy); idempotent with the normal stop
@@ -337,7 +341,7 @@ internal fun resolve(
     return when {
         raw is ServiceState.Loading -> ServiceState.Loading
         raw is ServiceState.Stopping -> ServiceState.Stopping
-        raw is ServiceState.Running || raw is ServiceState.Paused || raw is ServiceState.PausedDnd -> if (isServiceMarkedActive) raw else stoppedState
+        raw.isRotating -> if (isServiceMarkedActive) raw else stoppedState
         else -> stoppedState
     }
 }

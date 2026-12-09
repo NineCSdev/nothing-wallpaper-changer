@@ -20,4 +20,6 @@ interface CollectionListActions {
 
     fun togglePinned(collectionId: Long)
     fun assignCollection(collectionId: Long, screens: WallpaperDestination)
+    fun addShortcut(collectionId: Long)
+    fun useForCollectionTile(collectionId: Long)
 }

@@ -2,6 +2,7 @@ package com.ninecsdev.wallpaperchanger.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -10,6 +11,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.ninecsdev.wallpaperchanger.model.ClockShade
+import com.ninecsdev.wallpaperchanger.model.CollectionTile
 import com.ninecsdev.wallpaperchanger.model.RotationPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.BatterySaverPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
@@ -44,6 +46,11 @@ private val KEY_CLOCK_SHADE_Y = floatPreferencesKey("clock_shade_y")
 private val KEY_CLOCK_SHADE_RADIUS_X = floatPreferencesKey("clock_shade_radius_x")
 private val KEY_CLOCK_SHADE_RADIUS_Y = floatPreferencesKey("clock_shade_radius_y")
 private val KEY_CLOCK_SHADE_DARKNESS = floatPreferencesKey("clock_shade_darkness")
+private val KEY_COLLECTION_TILE_TARGET = longPreferencesKey("collection_tile_target")
+private val KEY_COLLECTION_TILE_RETURN_LOCK = longPreferencesKey("collection_tile_return_lock")
+private val KEY_COLLECTION_TILE_RETURN_HOME = longPreferencesKey("collection_tile_return_home")
+private val KEY_COLLECTION_TILE_SWITCHED_LOCK = longPreferencesKey("collection_tile_switched_lock")
+private val KEY_COLLECTION_TILE_SWITCHED_HOME = longPreferencesKey("collection_tile_switched_home")
 
 /** The user's settings: what they chose, as distinct from the [WallpaperRecordStore]'s record of what happened. */
 @Singleton
@@ -71,6 +78,10 @@ class AppDataStore @Inject constructor(
     /** An unknown stored name falls back to [default]. */
     private inline fun <reified T : Enum<T>> enumByName(raw: String, default: T): T =
         enumValues<T>().firstOrNull { it.name == raw } ?: default
+
+    private fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T?) {
+        if (value != null) this[key] = value else remove(key)
+    }
 
     fun revertToDefaultFlow(): Flow<Boolean> =
         settingFlow(KEY_REVERT_TO_DEFAULT, true)
@@ -140,6 +151,17 @@ class AppDataStore @Inject constructor(
             )
         }.distinctUntilChanged()
 
+    fun collectionTileFlow(): Flow<CollectionTile> =
+        safeData.map { prefs ->
+            CollectionTile(
+                targetId = prefs[KEY_COLLECTION_TILE_TARGET],
+                returnLockId = prefs[KEY_COLLECTION_TILE_RETURN_LOCK],
+                returnHomeId = prefs[KEY_COLLECTION_TILE_RETURN_HOME],
+                switchedLockId = prefs[KEY_COLLECTION_TILE_SWITCHED_LOCK],
+                switchedHomeId = prefs[KEY_COLLECTION_TILE_SWITCHED_HOME]
+            )
+        }.distinctUntilChanged()
+
     suspend fun shouldRevertToDefault(): Boolean =
         revertToDefaultFlow().first()
 
@@ -181,6 +203,12 @@ class AppDataStore @Inject constructor(
 
     suspend fun getClockShade(): ClockShade =
         clockShadeFlow().first()
+
+    fun collectionTileTargetFlow(): Flow<Long?> =
+        collectionTileFlow().map { it.targetId }.distinctUntilChanged()
+
+    suspend fun getCollectionTile(): CollectionTile =
+        collectionTileFlow().first()
 
     suspend fun isSetupSeen(): Boolean =
         settingFlow(KEY_SETUP_SEEN, false).first()
@@ -241,6 +269,28 @@ class AppDataStore @Inject constructor(
             prefs[KEY_CLOCK_SHADE_RADIUS_X] = coerced.radiusX
             prefs[KEY_CLOCK_SHADE_RADIUS_Y] = coerced.radiusY
             prefs[KEY_CLOCK_SHADE_DARKNESS] = coerced.darkness
+        }
+    }
+
+    suspend fun setCollectionTileTarget(collectionId: Long) =
+        set(KEY_COLLECTION_TILE_TARGET, collectionId)
+
+    suspend fun setCollectionTileSwitch(back: Pair<Long?, Long?>?, switched: Pair<Long?, Long?>?) {
+        dataStore.edit { prefs ->
+            prefs.putOrRemove(KEY_COLLECTION_TILE_RETURN_LOCK, back?.first)
+            prefs.putOrRemove(KEY_COLLECTION_TILE_RETURN_HOME, back?.second)
+            prefs.putOrRemove(KEY_COLLECTION_TILE_SWITCHED_LOCK, switched?.first)
+            prefs.putOrRemove(KEY_COLLECTION_TILE_SWITCHED_HOME, switched?.second)
+        }
+    }
+
+    suspend fun clearCollectionTile() {
+        dataStore.edit { prefs ->
+            prefs.remove(KEY_COLLECTION_TILE_TARGET)
+            prefs.remove(KEY_COLLECTION_TILE_RETURN_LOCK)
+            prefs.remove(KEY_COLLECTION_TILE_RETURN_HOME)
+            prefs.remove(KEY_COLLECTION_TILE_SWITCHED_LOCK)
+            prefs.remove(KEY_COLLECTION_TILE_SWITCHED_HOME)
         }
     }
 }
