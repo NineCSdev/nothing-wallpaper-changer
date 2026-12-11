@@ -7,7 +7,6 @@ import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.data.local.WallpaperRecordStore
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.AtmosphereTransition
 import com.ninecsdev.wallpaperchanger.model.ClockShade
-import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperScreen
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -16,13 +15,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-
-/** [shade] is null until loaded; [backdrop] is whatever the lock screen shows, to aim the spot against. */
-data class ClockShadeUiState(
-    val shade: ClockShade? = null,
-    val backdrop: WallpaperImage? = null,
-    val shouldExit: Boolean = false
-)
 
 @HiltViewModel
 class ClockShadeViewModel @Inject constructor(

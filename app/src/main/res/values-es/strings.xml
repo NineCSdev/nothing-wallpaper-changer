@@ -495,6 +495,9 @@
     <string name="quick_nothing_to_return_to">No hay colección anterior a la que volver</string>
     <string name="quick_already_showing">%1$s ya se está mostrando</string>
     <string name="quick_pin_unsupported">Tu launcher no permite añadir accesos directos</string>
+    <string name="automation_switch_label">NWall: Cambiar colección</string>
+    <string name="automation_next_label">NWall: Siguiente fondo</string>
+    <string name="automation_picker_title">Colección a la que cambiar</string>
 
     <!-- Atmosphere live wallpaper -->
     <string name="atmosphere_wallpaper_label">Efecto Atmosphere</string>

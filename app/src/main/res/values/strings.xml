@@ -494,6 +494,9 @@
     <string name="quick_nothing_to_return_to">No previous collection to go back to</string>
     <string name="quick_already_showing">%1$s is already showing</string>
     <string name="quick_pin_unsupported">This launcher cannot add shortcuts</string>
+    <string name="automation_switch_label">NWall: Switch collection</string>
+    <string name="automation_next_label">NWall: Next wallpaper</string>
+    <string name="automation_picker_title">Collection to switch to</string>
 
     <!-- Atmosphere live wallpaper -->
     <string name="atmosphere_wallpaper_label">Atmosphere effect</string>

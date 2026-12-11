@@ -78,6 +78,36 @@
             android:taskAffinity=""
             android:theme="@style/Theme.WallpaperChanger.Invisible" />
 
+        <!-- Automation apps (Tasker, MacroDroid, Automate) list these as plugin actions and fire the receiver -->
+        <activity
+            android:name=".ui.automationpicker.AutomationPickerActivity"
+            android:exported="true"
+            android:label="@string/automation_switch_label"
+            android:theme="@style/Theme.WallpaperChanger.Invisible">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
+            </intent-filter>
+        </activity>
+
+        <activity-alias
+            android:name=".ui.automationpicker.AutomationNextPicker"
+            android:exported="true"
+            android:label="@string/automation_next_label"
+            android:targetActivity=".ui.automationpicker.AutomationPickerActivity">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.EDIT_SETTING" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".service.AutomationReceiver"
+            android:exported="true"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.twofortyfouram.locale.intent.action.FIRE_SETTING" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".service.RotationService"
             android:enabled="true"

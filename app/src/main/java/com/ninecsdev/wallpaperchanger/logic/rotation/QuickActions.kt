@@ -75,8 +75,16 @@ class QuickActions @Inject constructor(
     }
 
     /** The running service shows the switch at once, paused or not. */
-    suspend fun switchTo(collectionId: Long): QuickOutcome {
-        val collection = selectable(collectionId) ?: return QuickOutcome.CollectionGone
+    suspend fun switchTo(collectionId: Long): QuickOutcome = switchTo(selectable(collectionId))
+
+    /** A name held by one collection wins over the id, which a reinstall and restore hands to another. */
+    suspend fun switchTo(collectionId: Long, name: String): QuickOutcome {
+        val collections = repository.getAllCollections().first().filterNot { it.isDefaults }
+        return switchTo(collections.singleOrNull { it.name == name } ?: collections.find { it.id == collectionId })
+    }
+
+    private suspend fun switchTo(collection: WallpaperCollection?): QuickOutcome {
+        collection ?: return QuickOutcome.CollectionGone
         repository.assignCollection(collection.id, rotationSlotResolver.switchTarget())
         return QuickOutcome.Switched(collection, isRotating())
     }
