@@ -72,7 +72,8 @@ fun CollectionGridItem(
     onLongClick: (() -> Unit)? = null,
     isPinned: Boolean = false,
     isActive: Boolean = false,
-    badge: CollectionBadge? = null
+    badge: CollectionBadge? = null,
+    showName: Boolean = true
 ) {
     Column(
         modifier = modifier
@@ -113,15 +114,17 @@ fun CollectionGridItem(
             }
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (showName) {
+            Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = name.uppercase(),
-            style = NothingType.metaLabel,
-            color = NothingWhite.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            Text(
+                text = name.uppercase(),
+                style = NothingType.metaLabel,
+                color = NothingWhite.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -148,7 +151,8 @@ private fun CornerBadge(icon: ImageVector, description: String, modifier: Modifi
 @Composable
 fun NewCollectionGridItem(
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showLabel: Boolean = true
 ) {
     val outlineColor = NothingWhite.copy(alpha = 0.3f)
 
@@ -187,15 +191,17 @@ fun NewCollectionGridItem(
             )
         }
 
-        Spacer(modifier = Modifier.height(10.dp))
+        if (showLabel) {
+            Spacer(modifier = Modifier.height(10.dp))
 
-        Text(
-            text = stringResource(R.string.picker_new_collection),
-            style = NothingType.metaLabel,
-            color = NothingWhite.copy(alpha = 0.6f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+            Text(
+                text = stringResource(R.string.picker_new_collection),
+                style = NothingType.metaLabel,
+                color = NothingWhite.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 

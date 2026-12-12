@@ -32,7 +32,8 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onOpenBackup: () -> Unit,
     onSplitCollections: () -> Unit,
-    onPlaceClockShade: () -> Unit
+    onPlaceClockShade: () -> Unit,
+    onPickTileCollection: () -> Unit
 ) {
     val viewModel: SettingsViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -122,6 +123,7 @@ fun SettingsRoute(
         onSplitCollections = onSplitCollections,
         onOpenBackup = onOpenBackup,
         onPlaceClockShade = onPlaceClockShade,
+        onPickTileCollection = onPickTileCollection,
         onSaveDiagnostics = { diagnosticsLauncher.launch(DiagnosticReport.suggestedFileName()) }
     )
 }

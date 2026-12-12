@@ -255,6 +255,7 @@
     <string name="edit_collection_meta_active">ACTIVE</string>
     <string name="edit_collection_meta_lock">LOCK SCREEN</string>
     <string name="edit_collection_meta_home">HOME SCREEN</string>
+    <string name="cd_add_shortcut">Add home screen shortcut</string>
     <plurals name="edit_collection_meta_images">
         <item quantity="one">%1$d IMAGE</item>
         <item quantity="other">%1$d IMAGES</item>
@@ -418,11 +419,9 @@
     <string name="collection_menu_pin">PIN</string>
     <string name="collection_menu_unpin">UNPIN</string>
     <string name="collection_menu_set_active">SET AS ACTIVE</string>
-    <string name="collection_menu_set_lock">SET FOR LOCK SCREEN</string>
-    <string name="collection_menu_set_home">SET FOR HOME SCREEN</string>
+    <string name="collection_menu_set_lock">SET FOR LOCK</string>
+    <string name="collection_menu_set_home">SET FOR HOME</string>
     <string name="collection_menu_edit">EDIT COLLECTION</string>
-    <string name="collection_menu_add_shortcut">ADD TO HOME SCREEN</string>
-    <string name="collection_menu_use_for_tile">USE FOR QUICK SETTINGS TILE</string>
 
     <!-- Delete confirmation overlay -->
     <string name="action_delete">DELETE</string>
@@ -476,7 +475,7 @@
     <string name="tile_dialog_cancel">Cancel</string>
     <string name="tile_next_label">Next wallpaper</string>
     <string name="tile_next_subtitle_off">Rotation off</string>
-    <string name="tile_collection_label">Collection</string>
+    <string name="tile_collection_label">Switch collection</string>
     <string name="tile_collection_subtitle_choose">Tap to choose</string>
     <string name="tile_collection_subtitle_switch">Tap to switch</string>
     <string name="tile_collection_subtitle_back">Tap to go back</string>
@@ -523,6 +522,15 @@
     <string name="backup_screen_title">BACKUP</string>
     <string name="settings_backup_title">BACKUP</string>
     <string name="settings_backup_subtitle">Save your collections, edits and settings</string>
+    <string name="settings_collection_tile_title">QUICK SETTINGS TILE</string>
+    <string name="settings_collection_tile_subtitle">The “%1$s” tile switches to %2$s and back</string>
+    <string name="settings_collection_tile_subtitle_unset">Choose what the “%1$s” tile switches to</string>
+    <string name="settings_collection_tile_dialog_title">Quick settings tile</string>
+    <string name="settings_collection_tile_dialog_body">
+        Add the “%1$s” tile from your quick settings edit screen. A tap shows the collection chosen here;
+        another tap puts back the collection you had, each screen\'s own included.
+        \n\nLong-press the tile to choose a different collection.
+    </string>
     <string name="settings_backup_dialog_title">Backup</string>
     <string name="settings_backup_dialog_body">
         Save everything you customized in this app (every collection, every image\'s framing, the images you removed,

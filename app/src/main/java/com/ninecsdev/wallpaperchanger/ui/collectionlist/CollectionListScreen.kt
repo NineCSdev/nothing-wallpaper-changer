@@ -161,9 +161,6 @@ fun CollectionListScreen(
                                 isSplit = isSplit,
                                 onTogglePin = { actions.togglePinned(collection.id) },
                                 onAssign = { screens -> actions.assignCollection(collection.id, screens) },
-                                isTileTarget = collection.id == uiState.collectionTileTargetId,
-                                onAddShortcut = { actions.addShortcut(collection.id) },
-                                onUseForTile = { actions.useForCollectionTile(collection.id) },
                                 onEdit = { onEditCollection(collection.id) }
                             ) { onLongClick ->
                                 CollectionGridItem(
@@ -210,7 +207,8 @@ fun CollectionListScreen(
                 onClearDefault = actions::clearEditingCollectionDefault,
                 onDelete = onDeleteCollection,
                 onSyncClick = actions::syncEditingCollection,
-                onRestoreRemoved = actions::restoreRemovedImages
+                onRestoreRemoved = actions::restoreRemovedImages,
+                onAddShortcut = { actions.addShortcut(collection.id) }
             )
         }
     }
@@ -310,5 +308,4 @@ private object PreviewCollectionListActions : CollectionListActions {
     override fun togglePinned(collectionId: Long) {}
     override fun assignCollection(collectionId: Long, screens: WallpaperDestination) {}
     override fun addShortcut(collectionId: Long) {}
-    override fun useForCollectionTile(collectionId: Long) {}
 }

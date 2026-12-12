@@ -20,6 +20,7 @@ import com.ninecsdev.wallpaperchanger.ui.setup.SetupRoute
 import com.ninecsdev.wallpaperchanger.ui.setup.SetupViewModel
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -39,6 +40,7 @@ import com.ninecsdev.wallpaperchanger.ui.main.MainViewModel
 import com.ninecsdev.wallpaperchanger.ui.backup.BackupRoute
 import com.ninecsdev.wallpaperchanger.ui.clockshade.ClockShadeRoute
 import com.ninecsdev.wallpaperchanger.ui.settings.SettingsRoute
+import com.ninecsdev.wallpaperchanger.ui.tilepicker.TilePickerActivity
 import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.WallpaperEditRoute
 import kotlin.math.abs
 
@@ -208,10 +210,12 @@ fun AppNavigation(
         composable(
             route = Route.SETTINGS
         ) {
+            val context = LocalContext.current
             SettingsRoute(
                 onBack = popBack,
                 onOpenBackup = { navController.navigate(Route.BACKUP) },
                 onPlaceClockShade = { navController.navigate(Route.CLOCK_SHADE) },
+                onPickTileCollection = { context.startActivity(TilePickerActivity.intent(context, switchNow = false)) },
                 // The pick is made on Main, where the card then shows both collections
                 onSplitCollections = {
                     mainViewModel.openSplitPicker()

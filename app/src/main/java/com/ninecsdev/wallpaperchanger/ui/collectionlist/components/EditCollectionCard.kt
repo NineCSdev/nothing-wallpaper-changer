@@ -6,6 +6,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +49,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -104,7 +110,8 @@ internal fun EditCollectionCard(
     onClearDefault: () -> Unit,
     onDelete: () -> Unit,
     onSyncClick: () -> Unit,
-    onRestoreRemoved: () -> Unit = {}
+    onRestoreRemoved: () -> Unit = {},
+    onAddShortcut: () -> Unit = {}
 ) {
     var nameText by remember(collection.id) { mutableStateOf(collection.name) }
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -143,7 +150,8 @@ internal fun EditCollectionCard(
             onDeleteCancel = { showDeleteConfirmation = false },
             onDismiss = dismiss,
             onSyncClick = onSyncClick,
-            onRestoreRemoved = onRestoreRemoved
+            onRestoreRemoved = onRestoreRemoved,
+            onAddShortcut = onAddShortcut
         )
     }
 }
@@ -169,7 +177,8 @@ private fun EditCollectionCardContent(
     onDeleteCancel: () -> Unit,
     onDismiss: () -> Unit,
     onSyncClick: () -> Unit,
-    onRestoreRemoved: () -> Unit
+    onRestoreRemoved: () -> Unit,
+    onAddShortcut: () -> Unit
 ) {
     var showRotationPicker by remember(collection.id) { mutableStateOf(false) }
     val effectivePolicy = collection.rotationPolicy.policyOr(globalRotationPolicy)
@@ -207,6 +216,7 @@ private fun EditCollectionCardContent(
             nameText = nameText,
             onNameChange = onNameChange,
             onNameCommit = onNameCommit,
+            onAddShortcut = onAddShortcut,
             onDismiss = onDismiss
         )
 
@@ -275,39 +285,44 @@ private fun EditCardHeader(
     nameText: String,
     onNameChange: (String) -> Unit,
     onNameCommit: () -> Unit,
+    onAddShortcut: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            EditableTitle(
-                nameText = nameText,
-                canRename = !collection.isFavorites,
-                staticName = collection.resolveDisplayName(LocalContext.current::getString),
-                onNameChange = onNameChange,
-                onNameCommit = onNameCommit
-            )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(modifier = Modifier.weight(1f)) {
+                EditableTitle(
+                    nameText = nameText,
+                    canRename = !collection.isFavorites,
+                    staticName = collection.resolveDisplayName(LocalContext.current::getString),
+                    onNameChange = onNameChange,
+                    onNameCommit = onNameCommit
+                )
+            }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            AddShortcutButton(onClick = onAddShortcut)
 
-            CollectionMetadataLine(
-                type = collection.type,
-                imageCount = imageCount,
-                assignedLabel = when {
-                    collection.isLockCollection && collection.isHomeCollection -> R.string.edit_collection_meta_active
-                    collection.isLockCollection -> R.string.edit_collection_meta_lock
-                    collection.isHomeCollection -> R.string.edit_collection_meta_home
-                    else -> null
-                }
-            )
+            IconButton(onClick = onDismiss) {
+                Icon(Icons.Default.Close, stringResource(R.string.cd_close), tint = NothingWhite)
+            }
         }
 
-        IconButton(onClick = onDismiss) {
-            Icon(Icons.Default.Close, stringResource(R.string.cd_close), tint = NothingWhite)
-        }
+        // Tucks into the icon buttons' bottom padding so the full-width line doesn't add their whole height.
+        CollectionMetadataLine(
+            modifier = Modifier.layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val lift = 8.dp.roundToPx()
+                layout(placeable.width, placeable.height - lift) { placeable.place(0, -lift) }
+            },
+            type = collection.type,
+            imageCount = imageCount,
+            assignedLabel = when {
+                collection.isLockCollection && collection.isHomeCollection -> R.string.edit_collection_meta_active
+                collection.isLockCollection -> R.string.edit_collection_meta_lock
+                collection.isHomeCollection -> R.string.edit_collection_meta_home
+                else -> null
+            }
+        )
     }
 }
 
@@ -376,8 +391,24 @@ private fun EditableTitle(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AddShortcutButton(onClick: () -> Unit) {
+    val description = stringResource(R.string.cd_add_shortcut)
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(description) } },
+        state = rememberTooltipState()
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(painterResource(R.drawable.icon_app_shortcut), description, tint = NothingWhite)
+        }
+    }
+}
+
 @Composable
 private fun CollectionMetadataLine(
+    modifier: Modifier = Modifier,
     type: CollectionType,
     imageCount: Int,
     @StringRes assignedLabel: Int?
@@ -388,7 +419,7 @@ private fun CollectionMetadataLine(
     )
     val countLabel = pluralStringResource(R.plurals.edit_collection_meta_images, imageCount, imageCount)
 
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = "$typeLabel · $countLabel",
             style = NothingType.metaLabel,
@@ -626,7 +657,8 @@ private fun PreviewEditCollectionCardFolder() {
                 onDeleteCancel = {},
                 onDismiss = {},
                 onSyncClick = {},
-                onRestoreRemoved = {}
+                onRestoreRemoved = {},
+                onAddShortcut = {}
             )
         }
     }
@@ -661,7 +693,8 @@ private fun PreviewEditCollectionCardFolderWithRestore() {
                 onDeleteCancel = {},
                 onDismiss = {},
                 onSyncClick = {},
-                onRestoreRemoved = {}
+                onRestoreRemoved = {},
+                onAddShortcut = {}
             )
         }
     }
@@ -696,7 +729,8 @@ private fun PreviewEditCollectionCardManual() {
                 onDeleteCancel = {},
                 onDismiss = {},
                 onSyncClick = {},
-                onRestoreRemoved = {}
+                onRestoreRemoved = {},
+                onAddShortcut = {}
             )
         }
     }
@@ -731,7 +765,8 @@ private fun PreviewEditCollectionCardActive() {
                 onDeleteCancel = {},
                 onDismiss = {},
                 onSyncClick = {},
-                onRestoreRemoved = {}
+                onRestoreRemoved = {},
+                onAddShortcut = {}
             )
         }
     }
@@ -766,7 +801,8 @@ private fun PreviewEditCollectionCardProcessing() {
                 onDeleteCancel = {},
                 onDismiss = {},
                 onSyncClick = {},
-                onRestoreRemoved = {}
+                onRestoreRemoved = {},
+                onAddShortcut = {}
             )
         }
     }

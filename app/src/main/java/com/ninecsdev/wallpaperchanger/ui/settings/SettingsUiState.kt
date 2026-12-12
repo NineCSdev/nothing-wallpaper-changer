@@ -4,10 +4,12 @@ import com.ninecsdev.wallpaperchanger.data.backup.BackupExportState
 import com.ninecsdev.wallpaperchanger.logic.DeviceStorage
 import com.ninecsdev.wallpaperchanger.data.source.StorageUsage
 import com.ninecsdev.wallpaperchanger.model.RotationPolicy
+import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import com.ninecsdev.wallpaperchanger.model.enums.BatterySaverPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperZoomFix
+import com.ninecsdev.wallpaperchanger.ui.components.CollectionPreviewState
 
 /**
  * [tag] is a BCP-47 locale tag, or "" for the system default; [nativeName] is the language in itself,
@@ -31,6 +33,11 @@ data class StorageBreakdown(
     val othersBytes: Long?
         get() = device?.let { (it.totalBytes - it.freeBytes - appBytes).coerceAtLeast(0L) }
 }
+
+data class CollectionTileTarget(
+    val collection: WallpaperCollection,
+    val preview: CollectionPreviewState
+)
 
 data class SettingsUiState(
     val screenOffDelayMs: Long = 250L,
@@ -58,7 +65,8 @@ data class SettingsUiState(
     val appVersion: String = "",
     val storage: StorageBreakdown? = null,
     val isClearingCache: Boolean = false,
-    val backupExport: BackupExportState = BackupExportState.Idle
+    val backupExport: BackupExportState = BackupExportState.Idle,
+    val collectionTileTarget: CollectionTileTarget? = null
 ) {
     /**
      * Without `READ_MEDIA_IMAGES` (a partial grant counts as without) every pick is internalized, so the

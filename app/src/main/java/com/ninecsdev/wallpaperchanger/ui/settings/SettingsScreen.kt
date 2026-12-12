@@ -41,6 +41,7 @@ import com.ninecsdev.wallpaperchanger.ui.settings.components.LocalCopiesRow
 import com.ninecsdev.wallpaperchanger.ui.settings.components.QualitySlider
 import com.ninecsdev.wallpaperchanger.ui.settings.components.RotationPolicySection
 import com.ninecsdev.wallpaperchanger.ui.settings.components.ScreenOffDelayField
+import com.ninecsdev.wallpaperchanger.ui.settings.components.CollectionTileRow
 import com.ninecsdev.wallpaperchanger.ui.settings.components.SettingsPanel
 import com.ninecsdev.wallpaperchanger.ui.settings.components.SettingsPanelGroup
 import com.ninecsdev.wallpaperchanger.ui.settings.components.SettingsSegmentedSelector
@@ -64,6 +65,7 @@ fun SettingsScreen(
     onSplitCollections: () -> Unit,
     onOpenBackup: () -> Unit,
     onPlaceClockShade: () -> Unit,
+    onPickTileCollection: () -> Unit,
     onSaveDiagnostics: () -> Unit
 ) {
     Scaffold(
@@ -259,6 +261,11 @@ fun SettingsScreen(
                         exportState = uiState.backupExport,
                         onOpenBackup = onOpenBackup
                     )
+
+                    CollectionTileRow(
+                        target = uiState.collectionTileTarget,
+                        onPick = onPickTileCollection
+                    )
                 }
 
                 SettingsPanel(label = stringResource(R.string.settings_section_about)) {
@@ -309,6 +316,7 @@ fun SettingsScreenPreview() {
             onSplitCollections = {},
             onOpenBackup = {},
             onPlaceClockShade = {},
+            onPickTileCollection = {},
             onSaveDiagnostics = {}
         )
     }

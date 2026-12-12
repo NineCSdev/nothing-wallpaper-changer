@@ -4,7 +4,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -16,6 +21,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -41,9 +49,6 @@ internal fun CollectionTileContextMenu(
     isSplit: Boolean,
     onTogglePin: () -> Unit,
     onAssign: (WallpaperDestination) -> Unit,
-    isTileTarget: Boolean,
-    onAddShortcut: () -> Unit,
-    onUseForTile: () -> Unit,
     onEdit: () -> Unit,
     tile: @Composable (onLongClick: () -> Unit) -> Unit
 ) {
@@ -78,37 +83,33 @@ internal fun CollectionTileContextMenu(
         ) {
             ContextMenuItem(
                 label = stringResource(if (isPinned) R.string.collection_menu_unpin else R.string.collection_menu_pin),
+                icon = painterResource(R.drawable.icon_pinned),
                 onClick = { expanded = false; onTogglePin() }
             )
             if (isSplit) {
                 ContextMenuItem(
                     label = stringResource(R.string.collection_menu_set_lock),
+                    icon = rememberVectorPainter(Icons.Outlined.Lock),
                     enabled = !isLockCollection,
                     onClick = { expanded = false; onAssign(WallpaperDestination.LOCK) }
                 )
                 ContextMenuItem(
                     label = stringResource(R.string.collection_menu_set_home),
+                    icon = rememberVectorPainter(Icons.Outlined.Home),
                     enabled = !isHomeCollection,
                     onClick = { expanded = false; onAssign(WallpaperDestination.HOME) }
                 )
             } else {
                 ContextMenuItem(
                     label = stringResource(R.string.collection_menu_set_active),
+                    icon = rememberVectorPainter(Icons.Outlined.CheckCircle),
                     enabled = !isLockCollection,
                     onClick = { expanded = false; onAssign(WallpaperDestination.BOTH) }
                 )
             }
             ContextMenuItem(
-                label = stringResource(R.string.collection_menu_add_shortcut),
-                onClick = { expanded = false; onAddShortcut() }
-            )
-            ContextMenuItem(
-                label = stringResource(R.string.collection_menu_use_for_tile),
-                enabled = !isTileTarget,
-                onClick = { expanded = false; onUseForTile() }
-            )
-            ContextMenuItem(
                 label = stringResource(R.string.collection_menu_edit),
+                icon = painterResource(R.drawable.icon_edit),
                 onClick = { expanded = false; onEdit() }
             )
         }
@@ -118,17 +119,20 @@ internal fun CollectionTileContextMenu(
 @Composable
 private fun ContextMenuItem(
     label: String,
+    icon: Painter,
     onClick: () -> Unit,
     enabled: Boolean = true
 ) {
+    val color = NothingWhite.copy(alpha = if (enabled) 1f else 0.3f)
     DropdownMenuItem(
         text = {
             Text(
                 text = label,
                 style = NothingType.metaLabel,
-                color = NothingWhite.copy(alpha = if (enabled) 1f else 0.3f)
+                color = color
             )
         },
+        leadingIcon = { Icon(icon, contentDescription = null, tint = color) },
         enabled = enabled,
         onClick = onClick
     )

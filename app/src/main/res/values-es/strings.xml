@@ -249,6 +249,7 @@
     <string name="edit_collection_meta_active">ACTIVA</string>
     <string name="edit_collection_meta_lock">PANTALLA BLOQUEO</string>
     <string name="edit_collection_meta_home">PANTALLA INICIO</string>
+    <string name="cd_add_shortcut">Añadir acceso directo a la pantalla de inicio</string>
     <plurals name="edit_collection_meta_images">
         <item quantity="one">%1$d IMAGEN</item>
         <item quantity="many">%1$d IMÁGENES</item>
@@ -422,8 +423,6 @@
     <string name="collection_menu_set_lock">PONER EN BLOQUEO</string>
     <string name="collection_menu_set_home">PONER EN INICIO</string>
     <string name="collection_menu_edit">EDITAR COLECCIÓN</string>
-    <string name="collection_menu_add_shortcut">AÑADIR A INICIO</string>
-    <string name="collection_menu_use_for_tile">USAR EN AJUSTES RÁPIDOS</string>
 
     <!-- Delete confirmation overlay -->
     <string name="action_delete">ELIMINAR</string>
@@ -477,7 +476,7 @@
     <string name="tile_dialog_cancel">Cancelar</string>
     <string name="tile_next_label">Siguiente fondo</string>
     <string name="tile_next_subtitle_off">Rotación apagada</string>
-    <string name="tile_collection_label">Colección</string>
+    <string name="tile_collection_label">Cambiar colección</string>
     <string name="tile_collection_subtitle_choose">Toca para elegir</string>
     <string name="tile_collection_subtitle_switch">Toca para cambiar</string>
     <string name="tile_collection_subtitle_back">Toca para volver</string>
@@ -524,6 +523,15 @@
     <string name="backup_screen_title">COPIA DE SEGURIDAD</string>
     <string name="settings_backup_title">COPIA DE SEGURIDAD</string>
     <string name="settings_backup_subtitle">Guarda tus colecciones, recortes y ajustes</string>
+    <string name="settings_collection_tile_title">BOTÓN DE AJUSTES RÁPIDOS</string>
+    <string name="settings_collection_tile_subtitle">El botón «%1$s» cambia a %2$s y lo vuelve a restaurar</string>
+    <string name="settings_collection_tile_subtitle_unset">Elige a qué cambia el botón «%1$s»</string>
+    <string name="settings_collection_tile_dialog_title">Botón de ajustes rápidos</string>
+    <string name="settings_collection_tile_dialog_body">
+        Añade el botón «%1$s» desde la pantalla de edición de tus ajustes rápidos. Al tocarlo muestra la colección elegida aquí;
+        al tocarlo otra vez vuelve la coleccion que tenías, incluida la propia de cada pantalla.
+        \n\nMantén pulsado el botón para elegir otra colección.
+    </string>
     <string name="settings_backup_dialog_title">Copia de seguridad</string>
     <string name="settings_backup_dialog_body">
         Guarda todo lo que has personalizado en la app (cada colección, el encuadre de cada imagen, las imágenes que quitaste,

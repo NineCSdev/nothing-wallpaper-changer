@@ -12,7 +12,6 @@ import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.data.local.AppDataStore
 import com.ninecsdev.wallpaperchanger.logic.lifecycle.ServiceLifecycle
-import com.ninecsdev.wallpaperchanger.logic.rotation.QuickActions
 import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 import com.ninecsdev.wallpaperchanger.model.RotationPolicy
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
@@ -54,7 +53,6 @@ class CollectionListViewModel @Inject constructor(
     private val gridWarmer: CollectionGridWarmer,
     private val shortcutPublisher: ShortcutPublisher,
     private val appDataStore: AppDataStore,
-    private val quickActions: QuickActions,
     serviceLifecycle: ServiceLifecycle
 ) : ViewModel(), CollectionListActions {
 
@@ -122,12 +120,12 @@ class CollectionListViewModel @Inject constructor(
     // Null until every source flow has emitted, so no fabricated default flashes before the real data.
     // TODO tests: see vault note tests/ui-state-loading.md
     val uiState: StateFlow<CollectionListUiState?> = combine(
-        combine(repository.getAllCollections(), appDataStore.collectionTileTargetFlow(), ::Pair),
+        repository.getAllCollections(),
         previewsFlow,
         modalInputs,
         _sortOrder,
         serviceLifecycle.serviceState.filterNotNull()
-    ) { (collections, tileTargetId), previews, modalInput, sort, serviceState ->
+    ) { collections, previews, modalInput, sort, serviceState ->
         val sorted = when (sort) {
             CollectionSortOrder.NAME -> collections.sortedBy { it.name.lowercase() }
             CollectionSortOrder.LAST_USED -> collections.sortedByDescending { it.lastUsedAt }
@@ -148,8 +146,7 @@ class CollectionListViewModel @Inject constructor(
             editingDefaultWallpaper = modalInput.defaultWallpaper,
             globalRotationPolicy = modalInput.globalRotationPolicy,
             isProcessing = modalInput.modal.isProcessing,
-            createError = modalInput.modal.createError,
-            collectionTileTargetId = tileTargetId
+            createError = modalInput.modal.createError
         )
     }.stateIn(
         scope = viewModelScope,
@@ -290,10 +287,6 @@ class CollectionListViewModel @Inject constructor(
     override fun addShortcut(collectionId: Long) {
         val collection = uiState.value?.allCollections?.find { it.id == collectionId } ?: return
         viewModelScope.launch { shortcutPublisher.requestPin(collection) }
-    }
-
-    override fun useForCollectionTile(collectionId: Long) {
-        viewModelScope.launch { quickActions.setCollectionTileTarget(collectionId, switchNow = false) }
     }
 
     override fun setSortOrder(order: CollectionSortOrder) {

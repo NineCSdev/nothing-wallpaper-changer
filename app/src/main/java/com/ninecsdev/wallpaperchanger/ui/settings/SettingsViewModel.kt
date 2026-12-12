@@ -23,6 +23,7 @@ import com.ninecsdev.wallpaperchanger.model.enums.BatterySaverPolicy
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperZoomFix
+import com.ninecsdev.wallpaperchanger.ui.components.CollectionPreviewState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.channels.BufferOverflow
@@ -188,6 +189,20 @@ class SettingsViewModel @Inject constructor(
         )
     }
 
+    private val collectionTileTargetFlow: Flow<CollectionTileTarget?> = combine(
+        appDataStore.collectionTileTargetFlow(),
+        repository.getAllCollections(),
+        repository.observeCollectionPreviews()
+    ) { targetId, collections, previews ->
+        collections.find { it.id == targetId }?.let { collection ->
+            val preview = previews[collection.id]
+            CollectionTileTarget(
+                collection = collection,
+                preview = preview?.let { CollectionPreviewState(it.previewFiles, it.imageCount) } ?: CollectionPreviewState()
+            )
+        }
+    }
+
     // Watched, not driven: the export itself is started and canceled from the Backup screen
     val uiState: StateFlow<SettingsUiState?> =
         combine(
@@ -204,6 +219,7 @@ class SettingsViewModel @Inject constructor(
                 hasCollectionPerScreen = lock != home
             )
         }
+            .combine(collectionTileTargetFlow) { state, tileTarget -> state.copy(collectionTileTarget = tileTarget) }
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.Eagerly,
