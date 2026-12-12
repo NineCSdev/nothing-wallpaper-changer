@@ -19,15 +19,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.round
 import androidx.compose.foundation.shape.RoundedCornerShape
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperDestination
@@ -53,65 +53,60 @@ internal fun CollectionTileContextMenu(
     tile: @Composable (onLongClick: () -> Unit) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    var pressOffset by remember { mutableStateOf(DpOffset.Zero) }
-    var tileHeight by remember { mutableStateOf(0.dp) }
-    val density = LocalDensity.current
+    var pressOffset by remember { mutableStateOf(IntOffset.Zero) }
 
     Box(
-        modifier = Modifier
-            .onSizeChanged { tileHeight = with(density) { it.height.toDp() } }
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(pass = PointerEventPass.Initial)
-                    pressOffset = with(density) {
-                        DpOffset(down.position.x.toDp(), down.position.y.toDp())
-                    }
-                }
+        modifier = Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(pass = PointerEventPass.Initial)
+                pressOffset = down.position.round()
             }
+        }
     ) {
         tile { expanded = true }
 
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            // The menu anchors below the tile by default; subtracting the tile height
-            // repositions it at the remembered press point.
-            offset = DpOffset(pressOffset.x, pressOffset.y - tileHeight),
-            containerColor = NothingBlack,
-            shape = RoundedCornerShape(CardCornerRadius),
-            border = BorderStroke(1.dp, NothingWhite.copy(alpha = 0.15f))
-        ) {
-            ContextMenuItem(
-                label = stringResource(if (isPinned) R.string.collection_menu_unpin else R.string.collection_menu_pin),
-                icon = painterResource(R.drawable.icon_pinned),
-                onClick = { expanded = false; onTogglePin() }
-            )
-            if (isSplit) {
+        // A zero-size anchor at the press point, so the menu's flip-above and edge fallbacks
+        // stay relative to the finger instead of the whole tile.
+        Box(Modifier.offset { pressOffset }) {
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+                containerColor = NothingBlack,
+                shape = RoundedCornerShape(CardCornerRadius),
+                border = BorderStroke(1.dp, NothingWhite.copy(alpha = 0.15f))
+            ) {
                 ContextMenuItem(
-                    label = stringResource(R.string.collection_menu_set_lock),
-                    icon = rememberVectorPainter(Icons.Outlined.Lock),
-                    enabled = !isLockCollection,
-                    onClick = { expanded = false; onAssign(WallpaperDestination.LOCK) }
+                    label = stringResource(if (isPinned) R.string.collection_menu_unpin else R.string.collection_menu_pin),
+                    icon = painterResource(R.drawable.icon_pinned),
+                    onClick = { expanded = false; onTogglePin() }
                 )
+                if (isSplit) {
+                    ContextMenuItem(
+                        label = stringResource(R.string.collection_menu_set_lock),
+                        icon = rememberVectorPainter(Icons.Outlined.Lock),
+                        enabled = !isLockCollection,
+                        onClick = { expanded = false; onAssign(WallpaperDestination.LOCK) }
+                    )
+                    ContextMenuItem(
+                        label = stringResource(R.string.collection_menu_set_home),
+                        icon = rememberVectorPainter(Icons.Outlined.Home),
+                        enabled = !isHomeCollection,
+                        onClick = { expanded = false; onAssign(WallpaperDestination.HOME) }
+                    )
+                } else {
+                    ContextMenuItem(
+                        label = stringResource(R.string.collection_menu_set_active),
+                        icon = rememberVectorPainter(Icons.Outlined.CheckCircle),
+                        enabled = !isLockCollection,
+                        onClick = { expanded = false; onAssign(WallpaperDestination.BOTH) }
+                    )
+                }
                 ContextMenuItem(
-                    label = stringResource(R.string.collection_menu_set_home),
-                    icon = rememberVectorPainter(Icons.Outlined.Home),
-                    enabled = !isHomeCollection,
-                    onClick = { expanded = false; onAssign(WallpaperDestination.HOME) }
-                )
-            } else {
-                ContextMenuItem(
-                    label = stringResource(R.string.collection_menu_set_active),
-                    icon = rememberVectorPainter(Icons.Outlined.CheckCircle),
-                    enabled = !isLockCollection,
-                    onClick = { expanded = false; onAssign(WallpaperDestination.BOTH) }
+                    label = stringResource(R.string.collection_menu_edit),
+                    icon = painterResource(R.drawable.icon_edit),
+                    onClick = { expanded = false; onEdit() }
                 )
             }
-            ContextMenuItem(
-                label = stringResource(R.string.collection_menu_edit),
-                icon = painterResource(R.drawable.icon_edit),
-                onClick = { expanded = false; onEdit() }
-            )
         }
     }
 }
