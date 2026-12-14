@@ -17,6 +17,7 @@ import com.ninecsdev.wallpaperchanger.logic.atmosphere.RenderedAtmosphere
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.SeedExtractor
 import com.ninecsdev.wallpaperchanger.logic.atmosphere.protocol.VertexInfo
 import com.ninecsdev.wallpaperchanger.model.ClockShade
+import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
 import com.ninecsdev.wallpaperchanger.model.enums.WallpaperMode
@@ -62,7 +63,12 @@ class WallpaperRenderer @Inject constructor(
         val scale: Float,
         val xOffset: Float,
         val yOffset: Float
-    )
+    ) {
+        fun toMatrix() = Matrix().apply {
+            postScale(scale, scale)
+            postTranslate(xOffset, yOffset)
+        }
+    }
 
     /** Read per call, so a zoom-fix change applies from the next refill without a service restart. */
     private suspend fun framing(mode: WallpaperMode): Framing {
@@ -131,14 +137,17 @@ class WallpaperRenderer @Inject constructor(
         }
     }
 
-    /** [renderScreenFitted] plus static framing. Failures propagate so callers can classify them. */
+    /** Screen-fitted photo plus static framing. Failures propagate so callers can classify them. */
     internal suspend fun renderStatic(
         wallpaper: WallpaperImage,
         cropRule: CropRule,
         onLock: Boolean,
         beforeShade: (suspend (Bitmap) -> Unit)? = null
     ): Bitmap? {
-        val screenBitmap = renderScreenFitted(wallpaper, cropRule) ?: return null
+        val screenBitmap = withDecodedSource(wallpaper) { source, targetSize ->
+            drawFitted(source, targetSize, fittedMatrix(source, targetSize, wallpaper.editParams, cropRule))
+        } ?: return null
+
         val framing = framing(WallpaperMode.STATIC)
         val visible = visibleWindow(screenBitmap.width, screenBitmap.height, framing, WallpaperMode.STATIC)
         val framed = frameAndRecycle(screenBitmap, framing)
@@ -161,10 +170,20 @@ class WallpaperRenderer @Inject constructor(
         wallpaper: WallpaperImage,
         cropRule: CropRule
     ): RenderedAtmosphere? {
-        val screenBitmap = renderScreenFitted(wallpaper, cropRule) ?: return null
         val framing = framing(WallpaperMode.ATMOSPHERE)
-        val seeds = seedExtractor.extract(screenBitmap)
-        val framed = frameAndRecycle(screenBitmap, framing)
+        val (framed, seeds) = withDecodedSource(wallpaper) { source, targetSize ->
+            val toScreen = fittedMatrix(source, targetSize, wallpaper.editParams, cropRule)
+            val screenBitmap = drawFitted(source, targetSize, toScreen)
+            val seeds = try {
+                seedExtractor.extract(screenBitmap)
+            } catch (e: Throwable) {
+                screenBitmap.recycle()
+                throw e
+            }
+            if (framing != Framing.CROP_IN) return@withDecodedSource screenBitmap to seeds
+            screenBitmap.recycle()
+            drawFitted(source, targetSize, toScreen.apply { postConcat(cropInMatrix(targetSize)) }) to seeds
+        } ?: return null
         // The engine shows the photo only in the lock state, so the shade never reaches the home screen
         clockShadeFor(wallpaper, onLock = true)?.let {
             ClockShadeSpot.draw(Canvas(framed), visibleWindow(framed.width, framed.height, framing, WallpaperMode.ATMOSPHERE), it)
@@ -203,45 +222,33 @@ class WallpaperRenderer @Inject constructor(
         Framing.PAD_BLURRED, Framing.PAD_EDGE -> seeds
     }
 
-    /**
-     * Decode and edit transform or crop rule, stopping before framing (the palette is defined over the
-     * photo at this stage). The returned bitmap is the caller's. Null only when the source could not be
-     * decoded; other failures propagate so callers can classify them as definitive or transient.
-     */
-    private suspend fun renderScreenFitted(
+    /** [block] borrows the decoded source, which is recycled after it. Null only when the source could not be decoded. */
+    private suspend fun <T> withDecodedSource(
         wallpaper: WallpaperImage,
-        cropRule: CropRule
-    ): Bitmap? = withContext(Dispatchers.IO) {
+        block: suspend (source: Bitmap, targetSize: TargetSize) -> T
+    ): T? = withContext(Dispatchers.IO) {
         val targetSize = getTargetSize()
-        val editParams = wallpaper.editParams
-
         val sourceBitmap = decodeSourceBitmap(
             wallpaper.uriString.toUri(),
             targetSize,
-            oversample = if (editParams != null) EDIT_DECODE_SCALE else 1
+            oversample = if (wallpaper.editParams != null) EDIT_DECODE_SCALE else 1
         ) ?: return@withContext null
 
         try {
-            if (editParams != null) {
-                applyEditTransform(
-                    source = sourceBitmap,
-                    targetSize = targetSize,
-                    zoom = editParams.zoom,
-                    normalizedOffsetX = editParams.offsetX,
-                    normalizedOffsetY = editParams.offsetY
-                )
-            } else {
-                renderScreenBitmap(sourceBitmap, targetSize, cropRule)
-            }
+            block(sourceBitmap, targetSize)
         } finally {
             sourceBitmap.recycle()
         }
     }
 
     private fun frameAndRecycle(screenBitmap: Bitmap, framing: Framing): Bitmap {
-        val framed = applyFraming(screenBitmap, framing)
-        if (framed !== screenBitmap) screenBitmap.recycle()
-        return framed
+        val zoomFix = when (framing) {
+            Framing.NONE -> return screenBitmap
+            Framing.PAD_BLURRED -> WallpaperZoomFix.BLURRED
+            Framing.PAD_EDGE -> WallpaperZoomFix.EDGE
+            Framing.CROP_IN -> error("Crop-in is drawn together with the photo, never applied to a rendered bitmap")
+        }
+        return addZoomFixPadding(screenBitmap, zoomFix).also { screenBitmap.recycle() }
     }
 
     private fun getTargetSize(): TargetSize {
@@ -255,74 +262,43 @@ class WallpaperRenderer @Inject constructor(
         return Bitmaps.decodeSampledBitmap(appContext, sourceUri, reqW, reqH)
     }
 
-    /** Padded results are deliberately larger than the screen so the platform's crop has something to eat. */
-    private fun applyFraming(bitmap: Bitmap, framing: Framing): Bitmap = when (framing) {
-        Framing.NONE -> bitmap
-        Framing.PAD_BLURRED -> addZoomFixPadding(bitmap, WallpaperZoomFix.BLURRED)
-        Framing.PAD_EDGE -> addZoomFixPadding(bitmap, WallpaperZoomFix.EDGE)
-        Framing.CROP_IN -> cropToZoomInset(bitmap)
+    /**
+     * Reproduces the platform's parallax crop, which live-wallpaper surfaces never get: the center region
+     * scaled back to fill the screen. Applied after [fittedMatrix], the crop costs no extra resample.
+     */
+    private fun cropInMatrix(targetSize: TargetSize): Matrix {
+        val width = targetSize.width.toFloat()
+        val height = targetSize.height.toFloat()
+        val insetX = ParallaxZoom.cropInset(targetSize.width).toFloat()
+        val insetY = ParallaxZoom.cropInset(targetSize.height).toFloat()
+        return Matrix().apply {
+            setRectToRect(RectF(insetX, insetY, width - insetX, height - insetY), RectF(0f, 0f, width, height), Matrix.ScaleToFit.FILL)
+        }
     }
 
-    /** Reproduces the platform's parallax crop, which live-wallpaper surfaces never get: the center region scaled back to fill the screen. */
-    private fun cropToZoomInset(source: Bitmap): Bitmap {
-        val width = source.width
-        val height = source.height
-        val insetX = ParallaxZoom.cropInset(width)
-        val insetY = ParallaxZoom.cropInset(height)
-        if (insetX <= 0 && insetY <= 0) return source
+    /** Edit params win over [cropRule]; their geometry comes from [computeEditTransform], so the result matches what the editor showed. */
+    private fun fittedMatrix(source: Bitmap, targetSize: TargetSize, editParams: EditParams?, cropRule: CropRule): Matrix =
+        if (editParams != null) {
+            computeEditTransform(
+                contentWidth = source.width.toFloat(),
+                contentHeight = source.height.toFloat(),
+                containerWidth = targetSize.width.toFloat(),
+                containerHeight = targetSize.height.toFloat(),
+                zoom = editParams.zoom,
+                offsetX = editParams.offsetX,
+                offsetY = editParams.offsetY
+            ).let { BitmapPlacement(it.scale, it.drawX, it.drawY) }
+        } else {
+            calculateBitmapPlacement(source.width, source.height, targetSize, cropRule)
+        }.toMatrix()
 
-        val cropped = createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        Canvas(cropped).drawBitmap(
-            source,
-            Rect(insetX, insetY, width - insetX, height - insetY),
-            RectF(0f, 0f, width.toFloat(), height.toFloat()),
-            Bitmaps.createRenderPaint()
-        )
-        return cropped
-    }
-
-    /** Geometry comes from [computeEditTransform], so the result matches what the editor showed. */
-    private fun applyEditTransform(
-        source: Bitmap,
-        targetSize: TargetSize,
-        zoom: Float,
-        normalizedOffsetX: Float,
-        normalizedOffsetY: Float
-    ): Bitmap {
-        val transform = computeEditTransform(
-            contentWidth = source.width.toFloat(),
-            contentHeight = source.height.toFloat(),
-            containerWidth = targetSize.width.toFloat(),
-            containerHeight = targetSize.height.toFloat(),
-            zoom = zoom,
-            offsetX = normalizedOffsetX,
-            offsetY = normalizedOffsetY
-        )
-
+    /** Black first, so whatever the photo does not cover (a fitted or zoomed-out photo) stays clean. */
+    private fun drawFitted(source: Bitmap, targetSize: TargetSize, matrix: Matrix): Bitmap {
         val output = createBitmap(targetSize.width, targetSize.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(output)
         canvas.drawColor(Color.BLACK)
-
-        val matrix = Matrix().apply {
-            postScale(transform.scale, transform.scale)
-            postTranslate(transform.drawX, transform.drawY)
-        }
         canvas.drawBitmap(source, matrix, Bitmaps.createRenderPaint())
-
         return output
-    }
-
-    private fun renderScreenBitmap(source: Bitmap, targetSize: TargetSize, rule: CropRule): Bitmap {
-        val placement = calculateBitmapPlacement(source.width, source.height, targetSize, rule)
-
-        return Bitmaps.renderScaledBitmap(
-            source,
-            targetSize.width,
-            targetSize.height,
-            placement.scale,
-            placement.xOffset,
-            placement.yOffset
-        )
     }
 
     private fun calculateBitmapPlacement(
@@ -397,12 +373,7 @@ class WallpaperRenderer @Inject constructor(
         val placement = calculateBitmapPlacement(source.width, source.height, blurSize, CropRule.CENTER)
 
         try {
-            val matrix = Matrix().apply {
-                postScale(placement.scale, placement.scale)
-                postTranslate(placement.xOffset, placement.yOffset)
-            }
-
-            blurCanvas.drawBitmap(source, matrix, paint)
+            blurCanvas.drawBitmap(source, placement.toMatrix(), paint)
             canvas.drawBitmap(
                 blurred,
                 Rect(0, 0, blurW, blurH),

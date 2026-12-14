@@ -3,13 +3,10 @@ package com.ninecsdev.wallpaperchanger.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.ImageDecoder
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.net.Uri
 import android.view.WindowManager
-import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -98,25 +95,5 @@ object Bitmaps {
         isAntiAlias = true
         isFilterBitmap = true
         isDither = true
-    }
-
-    /** The canvas is filled with [Color.BLACK] first so unfilled areas (e.g. FIT mode) have a clean background. */
-    fun renderScaledBitmap(
-        source: Bitmap,
-        targetW: Int,
-        targetH: Int,
-        scale: Float,
-        translateX: Float,
-        translateY: Float
-    ): Bitmap {
-        val output = createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(output)
-        canvas.drawColor(Color.BLACK)
-        val matrix = Matrix().apply {
-            postScale(scale, scale)
-            postTranslate(translateX, translateY)
-        }
-        canvas.drawBitmap(source, matrix, createRenderPaint())
-        return output
     }
 }
