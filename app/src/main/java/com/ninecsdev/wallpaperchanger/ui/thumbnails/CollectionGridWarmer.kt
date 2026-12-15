@@ -1,6 +1,11 @@
 package com.ninecsdev.wallpaperchanger.ui.thumbnails
 
 import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
 import coil3.Extras
 import coil3.getExtra
 import coil3.imageLoader
@@ -10,6 +15,8 @@ import coil3.request.ImageResult
 import coil3.size.Scale
 import com.ninecsdev.wallpaperchanger.data.WallpaperRepository
 import com.ninecsdev.wallpaperchanger.di.ApplicationScope
+import com.ninecsdev.wallpaperchanger.model.WallpaperImage
+import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -22,11 +29,39 @@ import javax.inject.Singleton
 
 internal const val GRID_COLUMNS = 3
 
+internal val GRID_CELL_INSET = 1.dp
+
 /** Memory-cache key of a grid thumbnail, reused as the preview's placeholder. Keyed by uri, not id: wallpapers sharing a file share the thumbnail. */
 internal fun wallpaperThumbCacheKey(uri: String) = "wallpaper-thumb-$uri"
 
 // Separate key: edited tiles are sized to the screen-aspect frame, so their bitmaps differ
-internal fun wallpaperEditThumbCacheKey(uri: String) = "wallpaper-edit-thumb-$uri"
+internal fun wallpaperEditThumbCacheKey(uri: String, zoom: Float) = "wallpaper-edit-thumb-$zoom-$uri"
+
+/**
+ * An unedited wallpaper's thumbnail, for places smaller than a grid cell. It asks for the cell's own size whatever
+ * it draws at: one file is kept per image, so any other size could replace the one the grid draws from.
+ */
+@Composable
+internal fun rememberThumbnailRequest(wallpaper: WallpaperImage): ImageRequest {
+    val context = LocalContext.current
+    val stamp = LocalSourceStamps.current[wallpaper.uriString]
+    val inset = with(LocalDensity.current) { GRID_CELL_INSET.roundToPx() }
+    val thumbnail = GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable)
+    return remember(context, thumbnail, stamp, inset) {
+        // Rounded up, because the first columns take the pixels that don't divide evenly
+        val screenPx = Bitmaps.getWallpaperCanvasSize(context).first
+        val imagePx = (screenPx + GRID_COLUMNS - 1) / GRID_COLUMNS - inset * 2
+        ImageRequest.Builder(context)
+            .data(thumbnail)
+            .memoryCacheKey(wallpaperThumbCacheKey(thumbnail.uriString))
+            // After an edit is reset there is no thumbnail yet: the editor's own pixels stand in
+            .placeholderMemoryCacheKey(stampedCacheKey(wallpaperOriginalCacheKey(thumbnail.uriString), stamp))
+            .size(imagePx)
+            .scale(Scale.FILL)
+            .sourceStamp(stamp)
+            .build()
+    }
+}
 
 /** Decodes the first screen of a collection's grid into Coil's memory cache when the collection is tapped. */
 @Singleton

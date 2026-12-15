@@ -92,8 +92,6 @@ import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 private const val DEFAULT_THUMBNAIL_WIDTH_DP = 30
 private const val DEFAULT_THUMBNAIL_HEIGHT_DP = 40
 
-/** Fraction of the screen width the default-wallpaper thumbnail occupies. Approximated. */
-private const val DEFAULT_THUMBNAIL_DECODE_FRACTION = 0.1f
 // TODO tests: see vault note tests/Edit Collection Card Tests
 @Composable
 internal fun EditCollectionCard(
@@ -521,8 +519,7 @@ private fun DefaultWallpaperRow(wallpaper: WallpaperImage?, onClear: () -> Unit)
     ) {
         WallpaperThumbnail(
             wallpaper = wallpaper,
-            modifier = Modifier.size(width = DEFAULT_THUMBNAIL_WIDTH_DP.dp, height = DEFAULT_THUMBNAIL_HEIGHT_DP.dp),
-            decodeFraction = DEFAULT_THUMBNAIL_DECODE_FRACTION
+            modifier = Modifier.size(width = DEFAULT_THUMBNAIL_WIDTH_DP.dp, height = DEFAULT_THUMBNAIL_HEIGHT_DP.dp)
         )
 
         Spacer(modifier = Modifier.width(12.dp))

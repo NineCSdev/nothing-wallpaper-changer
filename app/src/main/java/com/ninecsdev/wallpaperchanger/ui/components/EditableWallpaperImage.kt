@@ -22,49 +22,49 @@ import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import com.ninecsdev.wallpaperchanger.logic.render.computeCanvasEditTransform
 import kotlin.math.roundToInt
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_COLUMNS
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GridThumbnail
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.original
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.stampedCacheKey
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperEditThumbCacheKey
 
 /**
- * Draws a wallpaper as it will appear on the device. The Coil request is sized from [decodeFraction] x screen,
- * not the measured container, so shared-element flights that remeasure every frame never spam new loads.
- * [fromGridThumbnail] is for small renditions only: the full-screen preview and the editor keep the original's pixels.
+ * Draws a wallpaper as it will appear on the device. The Coil request is sized from the screen, not the
+ * measured container, so shared-element flights that remeasure every frame never spam new loads.
+ * [thumbnailZoom] loads the thumbnail a grid cell draws at that zoom, for a cell or anything smaller; null, the original.
  */
 @Composable
 internal fun EditableWallpaperImage(
     wallpaper: WallpaperImage,
     contentDescription: String?,
     modifier: Modifier = Modifier,
-    decodeFraction: Float = 1f,
-    memoryCacheKey: String? = null,
+    thumbnailZoom: Float? = null,
     placeholderMemoryCacheKey: String? = null,
-    fromGridThumbnail: Boolean = false,
 ) {
     val edit = requireNotNull(wallpaper.editParams) { "EditableWallpaperImage requires editParams; non-edited images render with a plain AsyncImage" }
 
     val context = LocalContext.current
     val (screenW, screenH) = remember { Bitmaps.getWallpaperCanvasSize(context) }
     val stamp = LocalSourceStamps.current[wallpaper.uriString]
-    val model = remember(wallpaper.uriString, wallpaper.isAvailable, edit.zoom, decodeFraction, memoryCacheKey, placeholderMemoryCacheKey, fromGridThumbnail, stamp) {
-        val frameScale = decodeFraction * edit.zoom
+    val model = remember(wallpaper.uriString, wallpaper.isAvailable, edit.zoom, thumbnailZoom, placeholderMemoryCacheKey, stamp) {
+        val frameScale = if (thumbnailZoom != null) thumbnailZoom / GRID_COLUMNS else edit.zoom
         val targetW = (screenW * frameScale).roundToInt().coerceIn(1, screenW)
         val targetH = (screenH * frameScale).roundToInt().coerceIn(1, screenH)
         ImageRequest.Builder(context)
             .apply {
-                if (fromGridThumbnail) {
+                if (thumbnailZoom != null) {
                     data(GridThumbnail(wallpaper.fileId, wallpaper.uriString, wallpaper.sourceType, wallpaper.isAvailable))
+                    memoryCacheKey(wallpaperEditThumbCacheKey(wallpaper.uriString, thumbnailZoom))
                     sourceStamp(stamp)
                 } else {
                     original(wallpaper, stamp)
                 }
             }
             .size(targetW, targetH)
-            .scale(if (decodeFraction >= 1f || frameScale > 1f) Scale.FILL else Scale.FIT)
+            .scale(if (thumbnailZoom == null || frameScale > 1f) Scale.FILL else Scale.FIT)
             .apply {
-                memoryCacheKey?.let { memoryCacheKey(it) }
                 placeholderMemoryCacheKey?.let { placeholderMemoryCacheKey(stampedCacheKey(it, stamp)) }
             }
             .build()

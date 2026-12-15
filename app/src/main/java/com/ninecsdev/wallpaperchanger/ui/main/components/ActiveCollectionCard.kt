@@ -80,9 +80,6 @@ private val TileOutline = 2.dp
 private val StripPadding = 20.dp - TileOutline
 private const val BACK_ALPHA = 0.4f
 
-/** Share of the screen width one tile occupies; feeds Coil's decode sizing. */
-private const val TILE_DECODE_FRACTION = 0.2f
-
 private const val PLACEHOLDER_TILE_COUNT = 4
 
 private val RowHeight = 48.dp
@@ -340,13 +337,11 @@ private fun WallpaperTile(image: WallpaperImage) {
     Box(modifier = Modifier.size(width = TileWidth, height = TileHeight).tileBacking()) {
         WallpaperThumbnail(
             wallpaper = image,
-            modifier = Modifier.fillMaxSize(),
-            decodeFraction = TILE_DECODE_FRACTION
+            modifier = Modifier.fillMaxSize()
         )
 
-        // The only badge the card carries: an unreadable source renders as a blank tile, so
-        // nothing else here says why. An edit is visible in the framing, and a favourite is
-        // not actionable from this card.
+        // The only badge the card carries: a gray or blank tile doesn't say its source is unreadable.
+        // An edit is visible in the framing, and a favourite is not actionable from this card.
         if (!image.isAvailable) {
             UnavailableBadge(
                 modifier = Modifier

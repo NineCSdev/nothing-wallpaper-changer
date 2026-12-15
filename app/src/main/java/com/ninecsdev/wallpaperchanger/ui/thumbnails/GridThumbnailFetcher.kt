@@ -13,9 +13,10 @@ import com.ninecsdev.wallpaperchanger.data.source.GridThumbnailCache
 import com.ninecsdev.wallpaperchanger.data.source.ThumbnailBox
 import com.ninecsdev.wallpaperchanger.model.enums.SourceType
 import okio.Path.Companion.toOkioPath
+import okio.buffer
 import java.io.IOException
 
-/** Coil model for a small image of a file (a grid tile, edited or not, or a collection card slot): its [GridThumbnailCache] entry instead of its original. */
+/** Coil model for a small image of a file: its [GridThumbnailCache] entry instead of its original. */
 data class GridThumbnail(val fileId: Long, val uriString: String, val sourceType: SourceType, val isAvailable: Boolean)
 
 class GridThumbnailFetcher(
@@ -36,7 +37,8 @@ class GridThumbnailFetcher(
         val file = cache.fileFor(data.fileId, data.uriString, data.sourceType, data.isAvailable, box)
             ?: throw IOException("No thumbnail for ${data.uriString}")
         return SourceFetchResult(
-            source = ImageSource(file.toOkioPath(), options.fileSystem),
+            // Opened now, not when its turn to decode comes: a larger request for the same image may delete it by then
+            source = ImageSource(options.fileSystem.source(file.toOkioPath()).buffer(), options.fileSystem),
             mimeType = null, // JPEG or WebP, sniffed by the decoder
             dataSource = DataSource.DISK
         )

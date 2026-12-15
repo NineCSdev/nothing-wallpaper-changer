@@ -41,9 +41,6 @@ import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
 private const val THUMBNAIL_WIDTH_DP = 60
 private const val THUMBNAIL_HEIGHT_DP = 80
 
-/**  Fraction of the screen width the thumbnail occupies for [EditableWallpaperImage]. Approximated. */
-private const val THUMBNAIL_DECODE_FRACTION = 0.2f
-
 @Composable
 internal fun DefaultWallpaperCard(
     revertToDefault: Boolean,
@@ -157,8 +154,7 @@ private fun DefaultCardContent(
 private fun DefaultThumbnail(wallpaper: WallpaperImage?) {
     WallpaperThumbnail(
         wallpaper = wallpaper,
-        modifier = Modifier.size(width = THUMBNAIL_WIDTH_DP.dp, height = THUMBNAIL_HEIGHT_DP.dp),
-        decodeFraction = THUMBNAIL_DECODE_FRACTION
+        modifier = Modifier.size(width = THUMBNAIL_WIDTH_DP.dp, height = THUMBNAIL_HEIGHT_DP.dp)
     )
 }
 

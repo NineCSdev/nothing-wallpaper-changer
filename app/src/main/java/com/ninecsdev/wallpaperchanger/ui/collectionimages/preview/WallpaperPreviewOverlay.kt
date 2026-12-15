@@ -339,7 +339,7 @@ private fun PreviewPage(
                 EditableWallpaperImage(
                     wallpaper = wallpaper,
                     contentDescription = stringResource(R.string.cd_wallpaper_preview),
-                    placeholderMemoryCacheKey = wallpaperEditThumbCacheKey(wallpaper.uriString),
+                    placeholderMemoryCacheKey = wallpaperEditThumbCacheKey(wallpaper.uriString, wallpaper.editParams.zoom),
                     modifier = Modifier.fillMaxSize().then(pageContent)
                 )
             }

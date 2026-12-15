@@ -113,12 +113,12 @@ import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_CELL_INSET
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_COLUMNS
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.LocalSourceStamps
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.sourceStamp
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.stampedCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperOriginalCacheKey
-import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperEditThumbCacheKey
 import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperThumbCacheKey
 
 // The selection pill's 16dp inset, 64dp height and some breathing room
@@ -602,7 +602,7 @@ private fun SharedTransitionScope.WallpaperThumbnail(
             Box(modifier = flightModifier.fillMaxSize()) {
                 val imageModifier = Modifier
                     .fillMaxSize()
-                    .padding(1.dp)
+                    .padding(GRID_CELL_INSET)
                     .clip(RoundedCornerShape(if (isSelectionMode && isSelected) 8.dp else 0.dp))
                     .then(if (sharesPreviewBounds) Modifier else Modifier.background(NothingGray))
                     .unavailableGrayscale(wallpaper.isAvailable)
@@ -632,10 +632,8 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                     EditableWallpaperImage(
                         wallpaper = wallpaper,
                         contentDescription = null,
-                        decodeFraction = 1f / GRID_COLUMNS,
-                        memoryCacheKey = wallpaperEditThumbCacheKey(wallpaper.uriString),
+                        thumbnailZoom = wallpaper.editParams.zoom,
                         placeholderMemoryCacheKey = originalKey,
-                        fromGridThumbnail = true,
                         modifier = imageModifier
                     )
                 }
@@ -678,7 +676,7 @@ private fun SharedTransitionScope.WallpaperThumbnail(
                     Box(
                         modifier = Modifier
                             .matchParentSize()
-                            .padding(1.dp)
+                            .padding(GRID_CELL_INSET)
                             .border(3.dp, NothingWhite, RoundedCornerShape(5.dp))
                     )
 

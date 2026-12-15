@@ -10,9 +10,12 @@ import com.ninecsdev.wallpaperchanger.util.Bitmaps
 import com.ninecsdev.wallpaperchanger.model.enums.SourceType
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.roundToInt
@@ -40,6 +43,9 @@ class GridThumbnailCache @Inject constructor(
 
     private val root by lazy { File(appContext.cacheDir, FOLDER) }
 
+    /** By file id. Overlapping requests for one image would each write their own size and delete the other's. */
+    private val locks = ConcurrentHashMap<Long, Mutex>()
+
     /**
      * When the source cannot be read or says nothing about itself, the thumbnail already held is returned
      * as is, so an unavailable file keeps its last known picture. Null only with no readable source and no stored thumbnail.
@@ -47,29 +53,31 @@ class GridThumbnailCache @Inject constructor(
      */
     suspend fun fileFor(fileId: Long, uri: String, sourceType: SourceType, isAvailable: Boolean, box: ThumbnailBox): File? =
         withContext(Dispatchers.IO) {
-            val folder = File(root, fileId.toString())
-            val uriKey = uri.hashCode().toUInt().toString(16)
-            val heldForUri = finished(folder).filter { it.name.startsWith("${uriKey}_") }
-            val held = heldForUri.maxByOrNull { it.lastModified() }
-            if (!isAvailable) return@withContext held
+            locks.getOrPut(fileId) { Mutex() }.withLock {
+                val folder = File(root, fileId.toString())
+                val uriKey = uri.hashCode().toUInt().toString(16)
+                val heldForUri = finished(folder).filter { it.name.startsWith("${uriKey}_") }
+                val held = heldForUri.maxByOrNull { it.lastModified() }
+                if (!isAvailable) return@withContext held
 
-            val stamp = wallpaperSources.fingerprint(uri, sourceType).stamp
-            if (stamp != null) {
-                heldForUri
-                    .firstOrNull { it.name.endsWith("_$stamp") && covers(it, box) }
-                    ?.let {
-                        sourceChanges.record(uri, sourceType, stamp)
-                        return@withContext it
-                    }
-            }
+                val stamp = wallpaperSources.fingerprint(uri, sourceType).stamp
+                if (stamp != null) {
+                    heldForUri
+                        .firstOrNull { it.name.endsWith("_$stamp") && covers(it, box) }
+                        ?.let {
+                            sourceChanges.record(uri, sourceType, stamp)
+                            return@withContext it
+                        }
+                }
 
-            // No stamp is also how an unreachable source answers
-            val created = if (stamp == null && held != null) null else create(uri, box, folder) { width, height, isFullSize ->
-                "${uriKey}_${width}x$height${if (isFullSize) FULL_SIZE_MARK else ""}_${stamp ?: "unknown"}"
+                // No stamp is also how an unreachable source answers
+                val created = if (stamp == null && held != null) null else create(uri, box, folder) { width, height, isFullSize ->
+                    "${uriKey}_${width}x$height${if (isFullSize) FULL_SIZE_MARK else ""}_${stamp ?: "unknown"}"
+                }
+                // Falling back to the held thumbnail shows a picture older than the stamp just read
+                sourceChanges.record(uri, sourceType, stamp.takeIf { created != null })
+                created ?: held
             }
-            // Falling back to the held thumbnail shows a picture older than the stamp just read
-            sourceChanges.record(uri, sourceType, stamp.takeIf { created != null })
-            created ?: held
         }
 
     suspend fun delete(fileIds: Collection<Long>) {
@@ -144,7 +152,7 @@ class GridThumbnailCache @Inject constructor(
         null
     }
 
-    /** Skips temp files, which may be another request's write-in flight. */
+    /** Skips temp files, which a write cut short by process death leaves behind. */
     private fun finished(folder: File): List<File> = folder.listFiles()?.filter { !it.name.endsWith(TEMP_SUFFIX) }.orEmpty()
 
     /** Reads the size back from the `uriKey_WxH[+]_stamp` name. */

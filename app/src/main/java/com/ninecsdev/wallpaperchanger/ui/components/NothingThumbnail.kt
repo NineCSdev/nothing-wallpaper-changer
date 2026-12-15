@@ -18,7 +18,9 @@ import coil3.compose.AsyncImage
 import com.ninecsdev.wallpaperchanger.R
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
-import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberOriginalRequest
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.GRID_COLUMNS
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.rememberThumbnailRequest
+import com.ninecsdev.wallpaperchanger.ui.thumbnails.wallpaperOriginalCacheKey
 
 /** [content] replaces the plain image for callers that draw the thumbnail themselves. */
 @Composable
@@ -40,9 +42,11 @@ internal fun NothingThumbnail(
             content()
         } else if (wallpaper != null) {
             AsyncImage(
-                model = rememberOriginalRequest(wallpaper),
+                model = rememberThumbnailRequest(wallpaper),
                 contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .unavailableGrayscale(wallpaper.isAvailable),
                 contentScale = contentScale
             )
         } else {
@@ -54,15 +58,12 @@ internal fun NothingThumbnail(
         }
     }
 }
-/**
- * Honors the wallpaper's framing: an edited membership renders through [EditableWallpaperImage].
- * [decodeFraction] is the share of screen width the thumbnail occupies; callers approximate it.
- */
+
+/** Honors the wallpaper's framing: an edited membership renders through [EditableWallpaperImage]. */
 @Composable
 internal fun WallpaperThumbnail(
     wallpaper: WallpaperImage?,
-    modifier: Modifier = Modifier,
-    decodeFraction: Float = 1f
+    modifier: Modifier = Modifier
 ) {
     if (wallpaper?.editParams == null) {
         NothingThumbnail(wallpaper = wallpaper, modifier = modifier)
@@ -74,8 +75,13 @@ internal fun WallpaperThumbnail(
         EditableWallpaperImage(
             wallpaper = wallpaper,
             contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            decodeFraction = decodeFraction
+            modifier = Modifier
+                .fillMaxSize()
+                .unavailableGrayscale(wallpaper.isAvailable),
+            // Past this zoom a grid cell's thumbnail fills the screen: far more than a tile this small can show
+            thumbnailZoom = wallpaper.editParams.zoom.coerceAtMost(GRID_COLUMNS.toFloat()),
+            // An edit just saved has no thumbnail yet: the editor's own pixels stand in
+            placeholderMemoryCacheKey = wallpaperOriginalCacheKey(wallpaper.uriString)
         )
     }
 }
