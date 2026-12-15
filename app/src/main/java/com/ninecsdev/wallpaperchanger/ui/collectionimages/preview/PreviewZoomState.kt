@@ -112,7 +112,7 @@ internal class PreviewZoomState(
 
     fun owns(page: Int): Boolean = page == ownerPage
 
-    /** Hands the transform to [page], cleared. Called when a swipe settles, not when it starts. */
+    /** Hands the transform to [page], cleared. Called when a swipe settles, not when it starts, and at every open. */
     fun handOverTo(page: Int) {
         reset()
         ownerPage = page
@@ -220,7 +220,7 @@ internal class PreviewZoomState(
         animateTo(toZoom, clampPan(focalPan(Offset.Zero, focus, pan, zoom, toZoom), content, viewport, toZoom))
     }
 
-    fun reset() {
+    private fun reset() {
         stopAnimation()
         rawZoom = PreviewMinZoom
         shrinkCanLeave = false

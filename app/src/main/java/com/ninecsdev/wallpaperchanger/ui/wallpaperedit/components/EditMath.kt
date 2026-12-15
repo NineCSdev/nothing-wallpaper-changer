@@ -70,17 +70,11 @@ internal fun matchesEditParams(
 
 // TODO: Add tests for applyEditGesture (see "EditTransform Tests" in the notes, gesture section)
 
-/** New (zoom, offsetX, offsetY) produced by one pinch/drag frame. Values are already coerced. */
-internal data class GestureTransform(
-    val zoom: Float,
-    val offsetX: Float,
-    val offsetY: Float,
-)
-
 /**
  * Focal-point zoom (the content point under the centroid stays put) and 1:1 pan (X and Y each mapped
  * through their own real pan range). Pixel inputs are in the container's space, origin top-left.
- * An axis with no room to pan keeps its incoming offset; falls back to a zoom-only update while geometry is unknown.
+ * An axis with no room to pan keeps its incoming offset; falls back to a zoom-only update while
+ * geometry is unknown. The result is in bounds.
  */
 internal fun applyEditGesture(
     zoom: Float,
@@ -94,11 +88,11 @@ internal fun applyEditGesture(
     containerWidth: Float,
     containerHeight: Float,
     imageAspectRatio: Float,
-): GestureTransform {
+): EditParams {
     val newZoom = coerceZoom(zoom * gestureZoom)
 
     if (containerWidth <= 0f || containerHeight <= 0f || imageAspectRatio <= 0f || zoom <= 0f) {
-        return GestureTransform(newZoom, offsetX, offsetY)
+        return EditParams(newZoom, offsetX, offsetY)
     }
 
     // Current pan in container pixels, and the pan range at the new zoom, both straight from
@@ -134,7 +128,7 @@ internal fun applyEditGesture(
         toZoom = newZoom
     )
 
-    return GestureTransform(
+    return EditParams(
         newZoom,
         scaled.offsetXFor(newPan.x, offsetX),
         scaled.offsetYFor(newPan.y, offsetY),

@@ -112,18 +112,17 @@ internal suspend fun PointerInputScope.runEditGestures(
                     try {
                         // Coasted as pan deltas through the same mapping a drag uses
                         var travelled = Offset.Zero
-                        var previous: Offset? = null
                         AnimationState(
                             typeConverter = Offset.VectorConverter,
                             initialValue = Offset.Zero,
                             initialVelocityVector = AnimationVector2D(velocity.x, velocity.y)
                         ).animateDecay(decay) {
-                            // The offsets only reach here a frame late, so "did it move?" is asked of the frame before
-                            val landed = currentOffset()
-                            if (previous == landed) cancelAnimation()
-                            previous = landed
-                            onGesture(center(), value - travelled, 1f)
+                            val step = value - travelled
                             travelled = value
+                            val before = currentOffset()
+                            onGesture(center(), step, 1f)
+                            // A real step that moved nothing has hit the edge
+                            if (step != Offset.Zero && currentOffset() == before) cancelAnimation()
                         }
                     } finally {
                         onGestureEnd()

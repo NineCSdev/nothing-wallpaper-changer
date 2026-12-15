@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -41,6 +42,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import com.ninecsdev.wallpaperchanger.R
+import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButton
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingButtonVariant
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingSlider
@@ -50,6 +52,7 @@ import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 import com.ninecsdev.wallpaperchanger.ui.theme.SmallCornerRadius
 import com.ninecsdev.wallpaperchanger.ui.theme.WallpaperChangerTheme
+import com.ninecsdev.wallpaperchanger.ui.wallpaperedit.EditorState
 import com.ninecsdev.wallpaperchanger.ui.components.offsetToPercent
 import com.ninecsdev.wallpaperchanger.ui.components.percentToOffset
 import com.ninecsdev.wallpaperchanger.ui.components.ZoomDecimals
@@ -64,23 +67,16 @@ private val ValueFieldHeight = 24.dp
 /** Alpha for a row whose axis has nowhere to pan, so it reads as present but inert. */
 private const val InertAlpha = 0.35f
 
-/** [canPanX]/[canPanY] report whether the image overflows that axis at the current zoom; otherwise its row goes inert. */
 @Composable
 internal fun ControlsPanel(
-    zoom: Float,
-    offsetX: Float,
-    offsetY: Float,
-    canPanX: Boolean,
-    canPanY: Boolean,
-    onZoomChange: (Float) -> Unit,
-    onOffsetXChange: (Float) -> Unit,
-    onOffsetYChange: (Float) -> Unit,
-    onCommit: () -> Unit,
+    editor: EditorState,
     isSaveEnabled: Boolean,
     onSave: () -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val (zoom, offsetX, offsetY) = editor.params
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -104,9 +100,9 @@ internal fun ControlsPanel(
             valueRange = 1f..5f,
             text = formatZoom(zoom),
             decimals = ZoomDecimals,
-            onValueChange = onZoomChange,
-            onTextChange = { parseZoomInput(it)?.let(onZoomChange) },
-            onCommit = onCommit
+            onValueChange = editor::setZoom,
+            onTextChange = { parseZoomInput(it)?.let(editor::setZoom) },
+            onCommit = editor::commit
         )
         SliderRow(
             label = "X",
@@ -114,10 +110,10 @@ internal fun ControlsPanel(
             valueRange = 0f..100f,
             text = formatOffsetPercent(offsetX),
             decimals = OffsetPercentDecimals,
-            enabled = canPanX,
-            onValueChange = { onOffsetXChange(percentToOffset(it)) },
-            onTextChange = { parseOffsetPercentInput(it)?.let(onOffsetXChange) },
-            onCommit = onCommit
+            enabled = editor.canPanX,
+            onValueChange = { editor.setOffsetX(percentToOffset(it)) },
+            onTextChange = { parseOffsetPercentInput(it)?.let(editor::setOffsetX) },
+            onCommit = editor::commit
         )
         SliderRow(
             label = "Y",
@@ -125,10 +121,10 @@ internal fun ControlsPanel(
             valueRange = 0f..100f,
             text = formatOffsetPercent(offsetY),
             decimals = OffsetPercentDecimals,
-            enabled = canPanY,
-            onValueChange = { onOffsetYChange(percentToOffset(it)) },
-            onTextChange = { parseOffsetPercentInput(it)?.let(onOffsetYChange) },
-            onCommit = onCommit
+            enabled = editor.canPanY,
+            onValueChange = { editor.setOffsetY(percentToOffset(it)) },
+            onTextChange = { parseOffsetPercentInput(it)?.let(editor::setOffsetY) },
+            onCommit = editor::commit
         )
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -280,15 +276,7 @@ private fun ValueField(
 private fun ControlsPanelPreview() {
     WallpaperChangerTheme {
         ControlsPanel(
-            zoom = 1.5f,
-            offsetX = 0.25f,
-            offsetY = -0.1f,
-            canPanX = true,
-            canPanY = true,
-            onZoomChange = {},
-            onOffsetXChange = {},
-            onOffsetYChange = {},
-            onCommit = {},
+            editor = remember { EditorState().apply { restore(EditParams(zoom = 1.5f, offsetX = 0.25f, offsetY = -0.1f)) } },
             isSaveEnabled = true,
             onSave = {},
             onCancel = {}
@@ -301,15 +289,14 @@ private fun ControlsPanelPreview() {
 private fun ControlsPanelInertAxisPreview() {
     WallpaperChangerTheme {
         ControlsPanel(
-            zoom = 1f,
-            offsetX = 0f,
-            offsetY = 1f,
-            canPanX = false,
-            canPanY = true,
-            onZoomChange = {},
-            onOffsetXChange = {},
-            onOffsetYChange = {},
-            onCommit = {},
+            // A photo narrower than the screen: zoomed a little, only its height overflows
+            editor = remember {
+                EditorState().apply {
+                    onCanvasSize(Size(9f, 20f))
+                    onImageSize(Size(1f, 5f))
+                    restore(EditParams(zoom = 1.5f, offsetX = 0f, offsetY = 1f))
+                }
+            },
             isSaveEnabled = false,
             onSave = {},
             onCancel = {}

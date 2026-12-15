@@ -5,8 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SharedTransitionLayout
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,8 +44,6 @@ import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import com.ninecsdev.wallpaperchanger.model.WallpaperImage
 import com.ninecsdev.wallpaperchanger.model.enums.CropRule
-import com.ninecsdev.wallpaperchanger.ui.collectionimages.intrinsicAspectRatio
-import com.ninecsdev.wallpaperchanger.ui.collectionimages.previewFlightModifier
 import com.ninecsdev.wallpaperchanger.ui.components.EditableWallpaperImage
 import com.ninecsdev.wallpaperchanger.ui.components.unavailableGrayscale
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
@@ -80,24 +76,19 @@ private const val LEAVE_FRAMING_TIMEOUT_MILLIS = 100L
  * A flight needs both ends registered under the same key before it starts, so the page showing
  * [sharedWallpaperId] keeps its flight modifier while open (inert while settled).
  * Chrome: a tap toggles it, a gesture hides it, the image crossing back into rest restores it; while
- * the details sheet is up, taps and the close button close the sheet instead.
+ * the details sheet is up, taps, back and the close button close the sheet instead.
  */
 @Composable
 internal fun WallpaperPreviewOverlay(
     wallpapers: List<WallpaperImage>,
-    initialIndex: Int,
-    sharedTransitionScope: SharedTransitionScope,
+    flight: PreviewFlight,
     animatedVisibilityScope: AnimatedVisibilityScope,
     sharedWallpaperId: Long?,
-    knownAspectRatios: MutableMap<Long, Float> = mutableMapOf(),
     favoriteFileIds: Set<Long> = emptySet(),
     defaultWallpaperId: Long? = null,
     cropRule: CropRule = WallpaperCollection.DEFAULT_CROP_RULE,
-    framedByRule: Boolean = false,
-    onToggleFramedByRule: () -> Unit = {},
     onToggleFavorite: (WallpaperImage) -> Unit = {},
     onToggleDefault: (WallpaperImage) -> Unit = {},
-    onDismiss: () -> Unit,
     onEdit: (WallpaperImage, entryFraming: EditParams?) -> Unit = { _, _ -> },
     onPageChanged: (WallpaperImage) -> Unit = {},
     onRelink: (WallpaperImage) -> Unit = {},
@@ -105,8 +96,7 @@ internal fun WallpaperPreviewOverlay(
 ) {
     if (wallpapers.isEmpty()) return
 
-    val safeInitialIndex = initialIndex.coerceIn(0, wallpapers.lastIndex)
-    val dismiss by rememberUpdatedState(onDismiss)
+    val startPage = flight.startPage.coerceIn(0, wallpapers.lastIndex)
 
     val transition = animatedVisibilityScope.transition
 
@@ -130,15 +120,19 @@ internal fun WallpaperPreviewOverlay(
     }
 
     // Recreate the pager when a new open pins a different start page, e.g. reopening another wallpaper mid-fade-out
-    key(safeInitialIndex) {
+    key(startPage) {
         val pagerState = rememberPagerState(
-            initialPage = safeInitialIndex,
+            initialPage = startPage,
             pageCount = { wallpapers.size }
         )
-        val zoomState = rememberPreviewZoomState(initialPage = safeInitialIndex)
+        val zoomState = rememberPreviewZoomState(initialPage = startPage)
         val detailsSheet = rememberPreviewDetailsSheetState()
 
         fun closeSheetOr(action: () -> Unit) = if (detailsSheet.isShown) detailsSheet.close() else action()
+
+        // Back and the close button
+        val leave = { closeSheetOr { zoomState.requestLeave() } }
+        BackHandler(enabled = flight.isOpen, onBack = leave)
 
         val acceptsGestures = rememberUpdatedState(
             transition.currentState == EnterExitState.Visible &&
@@ -155,9 +149,11 @@ internal fun WallpaperPreviewOverlay(
                 }
         }
 
-        // Zoom belongs to the page you are on, not to the photo, so leaving resets it
+        // Zoom belongs to the page you are on, not to the photo, so leaving resets it.
         LaunchedEffect(pagerState, zoomState) {
-            snapshotFlow { pagerState.settledPage }.collect { zoomState.handOverTo(it) }
+            snapshotFlow { pagerState.settledPage }.collect { page ->
+                if (!zoomState.leaveRequested) zoomState.handOverTo(page)
+            }
         }
 
         // Leaving waits for the frozen values to have been laid out, because that layout is what
@@ -167,7 +163,7 @@ internal fun WallpaperPreviewOverlay(
                 withTimeoutOrNull(LEAVE_FRAMING_TIMEOUT_MILLIS.milliseconds) {
                     snapshotFlow { zoomState.framedForLeave }.first { it }
                 }
-                dismiss()
+                flight.close()
             }
         }
 
@@ -175,12 +171,10 @@ internal fun WallpaperPreviewOverlay(
         // that reuses it must seed from rest rather than from wherever the last one was abandoned
         LaunchedEffect(zoomState, transition.targetState) {
             if (transition.targetState == EnterExitState.Visible) {
-                zoomState.reset()
+                zoomState.handOverTo(pagerState.settledPage)
                 detailsSheet.reset()
             }
         }
-
-        BackHandler(enabled = detailsSheet.isShown && acceptsGestures.value) { detailsSheet.close() }
 
         // The restore half of the chrome rule: the crossing back into rest, not the resting state
         LaunchedEffect(zoomState) {
@@ -192,7 +186,7 @@ internal fun WallpaperPreviewOverlay(
         val currentWallpaper = wallpapers.getOrNull(pagerState.currentPage)
 
         // FIT already shows the whole photo, so framing by it changes nothing on screen
-        val uneditedFraming = cropRule.takeIf { framedByRule && it != CropRule.FIT }
+        val uneditedFraming = cropRule.takeIf { flight.framedByRule && it != CropRule.FIT }
 
         val context = LocalContext.current
         val canvasAspect = remember {
@@ -203,7 +197,7 @@ internal fun WallpaperPreviewOverlay(
         fun entryFraming(wallpaper: WallpaperImage): EditParams? {
             if (wallpaper.editParams != null) return null
             val rule = uneditedFraming ?: return null
-            val aspect = knownAspectRatios[wallpaper.id] ?: return null
+            val aspect = flight.aspectRatios[wallpaper.id] ?: return null
             return CropPlacement.editParams(rule, aspect, canvasAspect)
         }
 
@@ -227,7 +221,7 @@ internal fun WallpaperPreviewOverlay(
             ) { page ->
                 val wallpaper = wallpapers[page]
                 val flightModifier = if (wallpaper.id != sharedWallpaperId) Modifier
-                else with(sharedTransitionScope) {
+                else with(flight.sharedScope) {
                     previewFlightModifier(key = wallpaper.id, animatedVisibilityScope = animatedVisibilityScope)
                 }
                 PreviewPage(
@@ -237,7 +231,7 @@ internal fun WallpaperPreviewOverlay(
                     zoomState = zoomState,
                     detailsSheet = detailsSheet,
                     flightModifier = flightModifier,
-                    knownAspectRatios = knownAspectRatios,
+                    knownAspectRatios = flight.aspectRatios,
                     uneditedFraming = uneditedFraming,
                     cropRule = cropRule,
                     loadSourceDetails = loadSourceDetails,
@@ -255,18 +249,18 @@ internal fun WallpaperPreviewOverlay(
 
             PreviewChrome(
                 visible = chromeVisible,
-                sharedTransitionScope = sharedTransitionScope,
+                sharedTransitionScope = flight.sharedScope,
                 fadeProgress = { zoomState.fadeProgress },
                 detailsSheet = detailsSheet,
                 wallpaper = currentWallpaper,
                 page = pagerState.currentPage + 1,
                 pageCount = wallpapers.size,
                 cropRule = cropRule,
-                framedByRule = framedByRule,
+                framedByRule = flight.framedByRule,
                 isFavorited = currentWallpaper?.fileId in favoriteFileIds,
                 isCollectionDefault = currentWallpaper != null && currentWallpaper.id == defaultWallpaperId,
-                onClose = { closeSheetOr { zoomState.requestLeave() } },
-                onToggleFramedByRule = onToggleFramedByRule,
+                onClose = leave,
+                onToggleFramedByRule = flight::toggleFramedByRule,
                 onToggleFavorite = onToggleFavorite,
                 onEdit = { wallpaper -> onEdit(wallpaper, entryFraming(wallpaper)) },
                 onToggleDefault = onToggleDefault,
@@ -434,14 +428,13 @@ private fun UneditedPreviewImage(
 private fun OverlayPreviewHost(wallpaper: WallpaperImage) {
     WallpaperChangerTheme {
         SharedTransitionLayout {
-            AnimatedVisibility(visibleState = remember { MutableTransitionState(true) }) {
+            val flight = rememberPreviewFlight(this, previewed = wallpaper, wallpapers = listOf(wallpaper), onLanded = {})
+            AnimatedVisibility(visibleState = flight.visibility) {
                 WallpaperPreviewOverlay(
                     wallpapers = listOf(wallpaper),
-                    initialIndex = 0,
-                    sharedTransitionScope = this@SharedTransitionLayout,
+                    flight = flight,
                     animatedVisibilityScope = this,
-                    sharedWallpaperId = null,
-                    onDismiss = {}
+                    sharedWallpaperId = null
                 )
             }
         }

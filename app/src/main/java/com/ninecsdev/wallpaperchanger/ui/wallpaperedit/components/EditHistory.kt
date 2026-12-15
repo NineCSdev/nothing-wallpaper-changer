@@ -9,26 +9,25 @@ import com.ninecsdev.wallpaperchanger.model.EditParams
  *
  * Callers [commit] when an input ends; the last entry is where [undo] returns to.
  */
-internal class EditHistory {
-    private val states = mutableStateListOf<EditParams>()
+internal class EditHistory(start: EditParams) {
+    private val states = mutableStateListOf(start)
 
-    /** Starts the session over from [start], the saved params. */
     fun reset(start: EditParams) {
         states.clear()
         states += start
     }
 
     fun commit(current: EditParams) {
-        val last = states.lastOrNull()
-        if (last == null || !last.matches(current)) states += current
+        if (!states.last().matches(current)) states += current
     }
 
-    fun canUndo(current: EditParams): Boolean = states.size > 1 || states.lastOrNull()?.matches(current) == false
+    fun isChangedFromStart(current: EditParams): Boolean = !states.first().matches(current)
+
+    fun canUndo(current: EditParams): Boolean = states.size > 1 || !states.last().matches(current)
 
     /** Reverts a change not yet committed, otherwise steps back one commit. */
-    fun undo(current: EditParams): EditParams? {
-        val last = states.lastOrNull() ?: return null
-        if (last.matches(current) && states.size > 1) states.removeAt(states.lastIndex)
+    fun undo(current: EditParams): EditParams {
+        if (states.size > 1 && states.last().matches(current)) states.removeAt(states.lastIndex)
         return states.last()
     }
 
