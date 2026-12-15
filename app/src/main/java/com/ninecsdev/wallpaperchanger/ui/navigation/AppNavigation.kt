@@ -102,6 +102,9 @@ fun AppNavigation(
         return
     }
 
+    val visibleEntries by navController.visibleEntries.collectAsStateWithLifecycle()
+    val collectionScreenShown = visibleEntries.any { it.destination.route == Route.COLLECTION_IMAGES }
+
     SharedTransitionLayout(modifier = modifier.background(NothingBlack)) {
         NavHost(
             navController = navController,
@@ -180,7 +183,7 @@ fun AppNavigation(
                         onLaunchFolderPicker = onLaunchFolderPicker,
                         onLaunchPhotosPicker = onLaunchPhotosPicker,
                         onRestoreBackup = { navController.navigate(Route.BACKUP) },
-                        tileModifier = { id -> collectionTileModifier(id, this@composable) },
+                        tileModifier = { id -> collectionTileModifier(id, this@composable, collectionScreenShown) },
                         addButtonModifier = addButtonAboveTransform()
                     )
                 }
@@ -298,7 +301,7 @@ private fun Modifier.navSwipe(
 }
 
 private object NavigationTransitions {
-    private const val ANIM_DURATION = 1000
+    private const val ANIM_DURATION = 750 // TODO: decide if reduce to 750 or not
     private const val FADE_DURATION = 500
 
     val enterMain_Collections = slideInHorizontally(

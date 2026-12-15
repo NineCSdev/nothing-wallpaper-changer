@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.BoundsTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionDefaults
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.snap
@@ -43,12 +44,20 @@ private val ContainerBounds = BoundsTransform { initial, target ->
 
 private fun containerKey(collectionId: Long) = "collection-container-$collectionId"
 
+private val TileAlone = object : SharedTransitionScope.SharedContentConfig {
+    override val SharedTransitionScope.SharedContentState.isEnabled: Boolean get() = false
+}
+
 @Composable
 internal fun SharedTransitionScope.collectionTileModifier(
     collectionId: Long,
-    animatedVisibilityScope: AnimatedVisibilityScope
+    animatedVisibilityScope: AnimatedVisibilityScope,
+    collectionScreenShown: Boolean
 ): Modifier = Modifier.sharedBounds(
-    rememberSharedContentState(containerKey(collectionId)),
+    rememberSharedContentState(
+        containerKey(collectionId),
+        if (collectionScreenShown) SharedTransitionDefaults.SharedContentConfig else TileAlone
+    ),
     animatedVisibilityScope,
     enter = fadeIn(snap(delayMillis = BACK_MILLIS - BACK_FADE_MILLIS)),
     exit = fadeOut(snap(delayMillis = OPEN_FADE_MILLIS)),
