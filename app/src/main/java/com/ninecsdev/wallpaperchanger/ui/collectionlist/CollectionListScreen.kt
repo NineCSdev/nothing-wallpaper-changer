@@ -60,6 +60,7 @@ import com.ninecsdev.wallpaperchanger.ui.collectionlist.components.EditCollectio
 import com.ninecsdev.wallpaperchanger.ui.collectionlist.components.SortDropdown
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("ModifierParameter") // addButtonModifier goes on the add button, not on the screen's root
 @Composable
 fun CollectionListScreen(
     uiState: CollectionListUiState,
@@ -74,7 +75,9 @@ fun CollectionListScreen(
     onPhotosSelect: () -> Unit,
     onCreateCollection: (name: String, rule: CropRule) -> Unit,
     onDeleteCollection: () -> Unit,
-    onRestoreBackup: () -> Unit
+    onRestoreBackup: () -> Unit,
+    tileModifier: @Composable (collectionId: Long) -> Modifier = { Modifier },
+    addButtonModifier: Modifier = Modifier
 ) {
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(
@@ -113,6 +116,7 @@ fun CollectionListScreen(
             floatingActionButton = {
                 FloatingActionButton(
                     onClick = { actions.toggleCreateModal(true) },
+                    modifier = addButtonModifier,
                     containerColor = NothingWhite,
                     contentColor = NothingBlack,
                     shape = MaterialTheme.shapes.large
@@ -169,7 +173,8 @@ fun CollectionListScreen(
                                         ?: CollectionPreviewState(),
                                     onClick = { onCollectionClick(collection.id) },
                                     onLongClick = onLongClick,
-                                    isPinned = collection.isPinned
+                                    isPinned = collection.isPinned,
+                                    tileModifier = tileModifier(collection.id)
                                 )
                             }
                         }

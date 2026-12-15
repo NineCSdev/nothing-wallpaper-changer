@@ -2,6 +2,7 @@ package com.ninecsdev.wallpaperchanger.ui.navigation
 
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -101,149 +102,161 @@ fun AppNavigation(
         return
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = if (startsWithSetup) Route.SETUP else Route.MAIN,
-        enterTransition = { NavigationTransitions.enterDefault },
-        exitTransition = { NavigationTransitions.exitToward(targetState.destination.route) },
-        popEnterTransition = { NavigationTransitions.enterDefault },
-        popExitTransition = { NavigationTransitions.exitDefault },
-        predictivePopEnterTransition = { NavigationTransitions.predictivePopEnter(targetState.destination.route) },
-        predictivePopExitTransition = { NavigationTransitions.predictivePopExit(initialState.destination.route) },
-        modifier = modifier
-    ) {
-        composable(route = Route.SETUP) {
-            SetupRoute(
-                viewModel = setupViewModel,
-                onLeave = leaveSetup,
-                onAddWallpapers = {
-                    leaveSetup()
-                    collectionListViewModel.requestCreateOnArrival(fromSetup = true)
-                    openCollections()
-                },
-                onRestoreBackup = { navController.navigate(Route.BACKUP) }
-            )
-        }
-
-        composable(
-            route = Route.MAIN,
-            enterTransition = { NavigationTransitions.enterMain_Collections },
-            exitTransition = { NavigationTransitions.exitMain_Collections },
-            popEnterTransition = { NavigationTransitions.popEnterMain_Collections },
-            popExitTransition = { NavigationTransitions.popExitMain_Collections }
+    SharedTransitionLayout(modifier = modifier.background(NothingBlack)) {
+        NavHost(
+            navController = navController,
+            startDestination = if (startsWithSetup) Route.SETUP else Route.MAIN,
+            enterTransition = { NavigationTransitions.enterDefault },
+            exitTransition = { NavigationTransitions.exitToward(targetState.destination.route) },
+            popEnterTransition = { NavigationTransitions.enterDefault },
+            popExitTransition = { NavigationTransitions.exitDefault },
+            predictivePopEnterTransition = { NavigationTransitions.predictivePopEnter(initialState.destination.route, targetState.destination.route) },
+            predictivePopExitTransition = { NavigationTransitions.predictivePopExit(initialState.destination.route, targetState.destination.route) },
+            modifier = untouchableDuringTransform()
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navSwipe(direction = -1f, beforeChildren = false) {
-                        openCollections()
-                    }
-            ) {
-                MainRoute(
-                    viewModel = mainViewModel,
-                    onOpenCollections = { openCollections() },
-                    onCreateCollection = { target ->
-                        collectionListViewModel.requestCreateOnArrival(assignTo = target)
+            composable(route = Route.SETUP) {
+                SetupRoute(
+                    viewModel = setupViewModel,
+                    onLeave = leaveSetup,
+                    onAddWallpapers = {
+                        leaveSetup()
+                        collectionListViewModel.requestCreateOnArrival(fromSetup = true)
                         openCollections()
                     },
-                    onOpenSettings = { navController.navigate(Route.SETTINGS) },
-                    onStartService = onStartClick,
-                    onStopService = onStopService,
-                    onLaunchDefaultWallpaperPicker = onLaunchDefaultWallpaperPicker,
-                    onEditWallpaper = { id -> navController.navigate(Route.wallpaperEdit(id)) }
-                )
-            }
-        }
-
-        composable(
-            route = Route.COLLECTIONS,
-            enterTransition = { NavigationTransitions.enterMain_Collections },
-            exitTransition = { NavigationTransitions.exitMain_Collections },
-            popEnterTransition = { NavigationTransitions.popEnterMain_Collections },
-            popExitTransition = { NavigationTransitions.popExitMain_Collections }
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .navSwipe(direction = 1f, beforeChildren = true, onSwipe = popBack)
-            ) {
-                CollectionListRoute(
-                    viewModel = collectionListViewModel,
-                    onBack = popBack,
-                    onViewImages = { id ->
-                        navController.navigate(Route.collectionImages(id))
-                    },
-                    onLaunchFolderPicker = onLaunchFolderPicker,
-                    onLaunchPhotosPicker = onLaunchPhotosPicker,
                     onRestoreBackup = { navController.navigate(Route.BACKUP) }
                 )
             }
-        }
 
-        composable(
-            route = Route.COLLECTION_IMAGES,
-            arguments = listOf(
-                navArgument("collectionId") { type = NavType.LongType }
-            )
-        ) {
-            CollectionImageRoute(
-                onBack = popBack,
-                onEditWallpaper = { wallpaper, entryFraming ->
-                    navController.navigate(Route.wallpaperEdit(wallpaper.id, entryFraming))
+            composable(
+                route = Route.MAIN,
+                enterTransition = { NavigationTransitions.enterMain_Collections },
+                exitTransition = { NavigationTransitions.exitMain_Collections },
+                popEnterTransition = { NavigationTransitions.popEnterMain_Collections },
+                popExitTransition = { NavigationTransitions.popExitMain_Collections }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navSwipe(direction = -1f, beforeChildren = false) {
+                            openCollections()
+                        }
+                ) {
+                    MainRoute(
+                        viewModel = mainViewModel,
+                        onOpenCollections = { openCollections() },
+                        onCreateCollection = { target ->
+                            collectionListViewModel.requestCreateOnArrival(assignTo = target)
+                            openCollections()
+                        },
+                        onOpenSettings = { navController.navigate(Route.SETTINGS) },
+                        onStartService = onStartClick,
+                        onStopService = onStopService,
+                        onLaunchDefaultWallpaperPicker = onLaunchDefaultWallpaperPicker,
+                        onEditWallpaper = { id -> navController.navigate(Route.wallpaperEdit(id)) }
+                    )
                 }
-            )
-        }
+            }
 
-        composable(
-            route = Route.WALLPAPER_EDIT,
-            arguments = listOf(
-                navArgument("wallpaperId") { type = NavType.LongType },
-                // A zoom of 0 is no entry framing: every real zoom is at least 1
-                navArgument("entryZoom") { type = NavType.FloatType; defaultValue = 0f },
-                navArgument("entryOffsetX") { type = NavType.FloatType; defaultValue = 0f },
-                navArgument("entryOffsetY") { type = NavType.FloatType; defaultValue = 0f }
-            )
-        ) {
-            WallpaperEditRoute(onBack = popBack)
-        }
-
-        composable(
-            route = Route.SETTINGS
-        ) {
-            val context = LocalContext.current
-            SettingsRoute(
-                onBack = popBack,
-                onOpenBackup = { navController.navigate(Route.BACKUP) },
-                onPlaceClockShade = { navController.navigate(Route.CLOCK_SHADE) },
-                onPickTileCollection = { context.startActivity(TilePickerActivity.intent(context, switchNow = false)) },
-                // The pick is made on Main, where the card then shows both collections
-                onSplitCollections = {
-                    mainViewModel.openSplitPicker()
-                    navController.popBackStack(Route.MAIN, inclusive = false)
+            composable(
+                route = Route.COLLECTIONS,
+                enterTransition = { NavigationTransitions.enterMain_Collections },
+                exitTransition = { NavigationTransitions.exitCollections(targetState.destination.route) },
+                popEnterTransition = { NavigationTransitions.popEnterCollections(initialState.destination.route) },
+                popExitTransition = { NavigationTransitions.popExitMain_Collections }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .navSwipe(direction = 1f, beforeChildren = true, onSwipe = popBack)
+                ) {
+                    CollectionListRoute(
+                        viewModel = collectionListViewModel,
+                        onBack = popBack,
+                        onViewImages = { id ->
+                            if (navController.currentDestination?.route == Route.COLLECTIONS) {
+                                navController.navigate(Route.collectionImages(id))
+                            }
+                        },
+                        onLaunchFolderPicker = onLaunchFolderPicker,
+                        onLaunchPhotosPicker = onLaunchPhotosPicker,
+                        onRestoreBackup = { navController.navigate(Route.BACKUP) },
+                        tileModifier = { id -> collectionTileModifier(id, this@composable) },
+                        addButtonModifier = addButtonAboveTransform()
+                    )
                 }
-            )
-        }
+            }
 
-        composable(route = Route.CLOCK_SHADE) {
-            ClockShadeRoute(onBack = popBack)
-        }
+            composable(
+                route = Route.COLLECTION_IMAGES,
+                arguments = listOf(
+                    navArgument("collectionId") { type = NavType.LongType }
+                ),
+                enterTransition = { NavigationTransitions.enterCollectionImages(initialState.destination.route) },
+                popExitTransition = { NavigationTransitions.popExitCollectionImages(targetState.destination.route) }
+            ) { entry ->
+                val collectionId = entry.arguments?.getLong("collectionId") ?: 0L
+                Box(modifier = collectionScreenModifier(collectionId, this)) {
+                    CollectionImageRoute(
+                        onBack = popBack,
+                        onEditWallpaper = { wallpaper, entryFraming ->
+                            navController.navigate(Route.wallpaperEdit(wallpaper.id, entryFraming))
+                        },
+                        addButtonModifier = addButtonHiddenDuringTransform()
+                    )
+                }
+            }
 
-        composable(
-            route = Route.BACKUP
-        ) {
-            BackupRoute(
-                onBack = popBack,
-                // A restore begun from the setup ends it, so it lands on Main without showing the setup again
-                onCollectionsRestored = {
-                    if (navController.previousBackStackEntry?.destination?.route == Route.SETUP) {
-                        setupViewModel.markSeen()
-                        leaveSetup()
-                    } else {
-                        popBack()
+            composable(
+                route = Route.WALLPAPER_EDIT,
+                arguments = listOf(
+                    navArgument("wallpaperId") { type = NavType.LongType },
+                    // A zoom of 0 is no entry framing: every real zoom is at least 1
+                    navArgument("entryZoom") { type = NavType.FloatType; defaultValue = 0f },
+                    navArgument("entryOffsetX") { type = NavType.FloatType; defaultValue = 0f },
+                    navArgument("entryOffsetY") { type = NavType.FloatType; defaultValue = 0f }
+                )
+            ) {
+                WallpaperEditRoute(onBack = popBack)
+            }
+
+            composable(
+                route = Route.SETTINGS
+            ) {
+                val context = LocalContext.current
+                SettingsRoute(
+                    onBack = popBack,
+                    onOpenBackup = { navController.navigate(Route.BACKUP) },
+                    onPlaceClockShade = { navController.navigate(Route.CLOCK_SHADE) },
+                    onPickTileCollection = { context.startActivity(TilePickerActivity.intent(context, switchNow = false)) },
+                    // The pick is made on Main, where the card then shows both collections
+                    onSplitCollections = {
+                        mainViewModel.openSplitPicker()
+                        navController.popBackStack(Route.MAIN, inclusive = false)
                     }
-                },
-                onStartService = onStartClick
-            )
+                )
+            }
+
+            composable(route = Route.CLOCK_SHADE) {
+                ClockShadeRoute(onBack = popBack)
+            }
+
+            composable(
+                route = Route.BACKUP
+            ) {
+                BackupRoute(
+                    onBack = popBack,
+                    // A restore begun from the setup ends it, so it lands on Main without showing the setup again
+                    onCollectionsRestored = {
+                        if (navController.previousBackStackEntry?.destination?.route == Route.SETUP) {
+                            setupViewModel.markSeen()
+                            leaveSetup()
+                        } else {
+                            popBack()
+                        }
+                    },
+                    onStartService = onStartClick
+                )
+            }
         }
     }
 }
@@ -313,11 +326,30 @@ private object NavigationTransitions {
     fun exitToward(targetRoute: String?): ExitTransition =
         if (targetRoute in slideRoutes) exitMain_Collections else exitDefault
 
-    fun predictivePopEnter(targetRoute: String?): EnterTransition =
-        if (targetRoute in slideRoutes) popEnterMain_Collections else enterDefault
+    // Between Collections and a collection the container transform does the moving
+    fun exitCollections(targetRoute: String?): ExitTransition =
+        if (targetRoute == Route.COLLECTION_IMAGES) dimUnderCollection else exitMain_Collections
 
-    fun predictivePopExit(initialRoute: String?): ExitTransition =
-        if (initialRoute in slideRoutes) popExitMain_Collections else exitDefault
+    fun popEnterCollections(initialRoute: String?): EnterTransition =
+        if (initialRoute == Route.COLLECTION_IMAGES) undimFromCollection else popEnterMain_Collections
+
+    fun enterCollectionImages(initialRoute: String?): EnterTransition? =
+        if (initialRoute == Route.COLLECTIONS) EnterTransition.None else null
+
+    fun popExitCollectionImages(targetRoute: String?): ExitTransition? =
+        if (targetRoute == Route.COLLECTIONS) ExitTransition.None else null
+
+    fun predictivePopEnter(initialRoute: String?, targetRoute: String?): EnterTransition = when (targetRoute) {
+        Route.COLLECTIONS -> popEnterCollections(initialRoute)
+        in slideRoutes -> popEnterMain_Collections
+        else -> enterDefault
+    }
+
+    fun predictivePopExit(initialRoute: String?, targetRoute: String?): ExitTransition = when (initialRoute) {
+        Route.COLLECTION_IMAGES if targetRoute == Route.COLLECTIONS -> ExitTransition.None
+        in slideRoutes -> popExitMain_Collections
+        else -> exitDefault
+    }
 }
 
 object Route {

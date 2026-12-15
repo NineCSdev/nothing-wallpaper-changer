@@ -159,6 +159,7 @@ internal fun SharedTransitionScope.previewFlightModifier(
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("ModifierParameter") // addButtonModifier goes on the add button, not on the screen's root
 @Composable
 fun CollectionImageScreen(
     uiState: CollectionImageUiState,
@@ -167,7 +168,8 @@ fun CollectionImageScreen(
     onBackClick: () -> Unit,
     onAddWallpapers: () -> Unit,
     onEditWallpaper: (WallpaperImage, entryFraming: EditParams?) -> Unit,
-    onRelinkConfirm: () -> Unit
+    onRelinkConfirm: () -> Unit,
+    addButtonModifier: Modifier = Modifier
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
 
@@ -305,6 +307,7 @@ fun CollectionImageScreen(
                 if (!uiState.isSelectionMode) {
                     FloatingActionButton(
                         onClick = onAddWallpapers,
+                        modifier = addButtonModifier,
                         containerColor = NothingWhite,
                         contentColor = NothingBlack,
                         shape = MaterialTheme.shapes.large

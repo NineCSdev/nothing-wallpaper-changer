@@ -60,6 +60,8 @@ data class CollectionPreviewState(
 fun Map<Long, CollectionPreview>.asPreviewStates(): Map<Long, CollectionPreviewState> =
     mapValues { (_, preview) -> CollectionPreviewState(preview.previewFiles, preview.imageCount) }
 
+internal val CollectionTileShape = RoundedCornerShape(16.dp)
+
 /** A marker in a tile's top-end corner. */
 data class CollectionBadge(val icon: ImageVector, val description: String)
 
@@ -73,7 +75,8 @@ fun CollectionGridItem(
     isPinned: Boolean = false,
     isActive: Boolean = false,
     badge: CollectionBadge? = null,
-    showName: Boolean = true
+    showName: Boolean = true,
+    tileModifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
@@ -88,12 +91,12 @@ fun CollectionGridItem(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            modifier = Modifier
+            modifier = tileModifier
                 .aspectRatio(1f)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(CollectionTileShape)
                 .background(color = NothingGray)
                 .then(
-                    if (isActive) Modifier.border(2.dp, NothingWhite, RoundedCornerShape(16.dp))
+                    if (isActive) Modifier.border(2.dp, NothingWhite, CollectionTileShape)
                     else Modifier
                 )
         ) {

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -19,10 +20,12 @@ import com.ninecsdev.wallpaperchanger.ui.collectionimages.components.transferSum
 import com.ninecsdev.wallpaperchanger.ui.components.rememberMediaAccessGatedAction
 import com.ninecsdev.wallpaperchanger.ui.components.importSummaryText
 
+@Suppress("ModifierParameter") // addButtonModifier goes on the add button, not on the screen's root
 @Composable
 fun CollectionImageRoute(
     onBack: () -> Unit,
-    onEditWallpaper: (WallpaperImage, entryFraming: EditParams?) -> Unit
+    onEditWallpaper: (WallpaperImage, entryFraming: EditParams?) -> Unit,
+    addButtonModifier: Modifier = Modifier
 ) {
     val viewModel: CollectionImageViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -72,6 +75,7 @@ fun CollectionImageRoute(
         onBackClick = onBack,
         onAddWallpapers = gatedAddWallpapers,
         onEditWallpaper = onEditWallpaper,
+        addButtonModifier = addButtonModifier,
         onRelinkConfirm = {
             relinkPickerLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)

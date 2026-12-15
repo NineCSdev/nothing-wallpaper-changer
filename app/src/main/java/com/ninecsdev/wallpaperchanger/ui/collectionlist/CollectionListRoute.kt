@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
@@ -13,6 +14,7 @@ import com.ninecsdev.wallpaperchanger.ui.components.rememberMediaAccessGatedActi
 import kotlin.time.Duration.Companion.milliseconds
 
 /** [viewModel] is passed in because it must be the activity-scoped instance MainActivity's picker-result launchers push into. */
+@Suppress("ModifierParameter") // addButtonModifier goes on the add button, not on the screen's root
 @Composable
 fun CollectionListRoute(
     viewModel: CollectionListViewModel,
@@ -20,7 +22,9 @@ fun CollectionListRoute(
     onViewImages: (Long) -> Unit,
     onLaunchFolderPicker: () -> Unit,
     onLaunchPhotosPicker: () -> Unit,
-    onRestoreBackup: () -> Unit
+    onRestoreBackup: () -> Unit,
+    tileModifier: @Composable (collectionId: Long) -> Modifier = { Modifier },
+    addButtonModifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
@@ -59,6 +63,8 @@ fun CollectionListRoute(
         onPhotosSelect = rememberMediaAccessGatedAction { onLaunchPhotosPicker() },
         onCreateCollection = viewModel::finalizeCollection,
         onDeleteCollection = viewModel::deleteEditingCollection,
-        onRestoreBackup = onRestoreBackup
+        onRestoreBackup = onRestoreBackup,
+        tileModifier = tileModifier,
+        addButtonModifier = addButtonModifier
     )
 }
