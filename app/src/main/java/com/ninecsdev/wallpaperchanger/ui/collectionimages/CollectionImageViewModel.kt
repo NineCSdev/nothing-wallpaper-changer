@@ -106,9 +106,12 @@ class CollectionImageViewModel @Inject constructor(
                         val updatedPreview = previewId?.let { id ->
                             images.find { it.id == id }
                         }
+                        val selectedIds = state.selectedIds intersect images.mapTo(HashSet()) { it.id }
                         state.copy(
                             wallpapers = images,
                             isLoading = false,
+                            isSelectionMode = state.isSelectionMode && selectedIds.isNotEmpty(),
+                            selectedIds = selectedIds,
                             previewWallpaper = updatedPreview
                         )
                     }
@@ -179,9 +182,18 @@ class CollectionImageViewModel @Inject constructor(
         if (state.selectedIds.isEmpty()) return
 
         val toDelete = state.wallpapers.filter { it.id in state.selectedIds }
+        exitSelectionMode()
         viewModelScope.launch {
             repository.deleteImagesFromCollection(toDelete)
-            exitSelectionMode()
+            if (state.unrecoverableSelectedCount == 0) {
+                _notices.tryEmit(CollectionImageNotice.Removed(toDelete, state.defaultWallpaperId))
+            }
+        }
+    }
+
+    fun undoRemoval(removed: CollectionImageNotice.Removed) {
+        viewModelScope.launch {
+            repository.undoFolderImageRemoval(collectionId, removed.images, removed.defaultWallpaperId)
         }
     }
 

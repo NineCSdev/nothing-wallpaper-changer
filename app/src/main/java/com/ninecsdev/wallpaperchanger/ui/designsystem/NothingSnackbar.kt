@@ -2,17 +2,20 @@ package com.ninecsdev.wallpaperchanger.ui.designsystem
 
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.ninecsdev.wallpaperchanger.ui.theme.CardCornerRadius
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
+import com.ninecsdev.wallpaperchanger.ui.theme.NothingRed
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingWhite
 
@@ -27,9 +30,20 @@ fun NothingSnackbarHost(
         modifier = modifier.padding(bottom = 30.dp)
     ) { data ->
         Snackbar(
+            modifier = Modifier.padding(horizontal = 12.dp),
             containerColor = NothingWhite,
             contentColor = NothingBlack,
-            shape = RoundedCornerShape(CardCornerRadius)
+            shape = RoundedCornerShape(CardCornerRadius),
+            action = data.visuals.actionLabel?.let { label ->
+                {
+                    TextButton(
+                        onClick = data::performAction,
+                        colors = ButtonDefaults.textButtonColors(contentColor = NothingRed)
+                    ) {
+                        Text(label, style = NothingType.dialogButton)
+                    }
+                }
+            }
         ) {
             Text(
                 text = data.visuals.message.uppercase(),

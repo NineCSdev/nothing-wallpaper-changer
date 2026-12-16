@@ -315,7 +315,7 @@ class WallpaperRepository @Inject constructor(
         database.withTransaction {
             if (exclude) {
                 images
-                    .filter { !it.isManuallyAdded && it.sourceType == SourceType.FOLDER_DOC }
+                    .filter { it.isFolderSourced }
                     .groupBy { it.collectionId }
                     .forEach { (collectionId, members) ->
                         if (dao.getCollectionById(collectionId)?.type != CollectionType.FOLDER) return@forEach
@@ -776,6 +776,34 @@ class WallpaperRepository @Inject constructor(
 
         unlinkMemberships(images, exclude = true)
         gcOrphanFiles()
+    }
+
+    /** Reverses [deleteImagesFromCollection] for folder-sourced [images]. */
+    // TODO tests: check "tests/Folder Exclusions Tests" note
+    suspend fun undoFolderImageRemoval(collectionId: Long, images: List<WallpaperImage>, defaultWallpaperId: Long?) {
+        database.withTransaction {
+            val collection = dao.getCollectionById(collectionId) ?: return@withTransaction
+            dao.deleteExclusionsForUris(collectionId, images.map { it.uriString })
+            val restoredIds = images.map { image ->
+                val fileId = insertRestoredFile(
+                    WallpaperFile(uriString = image.uriString, sourceType = image.sourceType, isAvailable = image.isAvailable)
+                )
+                dao.insertWallpaper(
+                    Wallpaper(
+                        id = image.id,
+                        collectionId = collectionId,
+                        fileId = fileId,
+                        editParams = image.editParams,
+                        clockShadeOff = image.clockShadeOff,
+                        isManuallyAdded = image.isManuallyAdded,
+                        addedAt = image.addedAt
+                    )
+                )
+            }
+            if (collection.defaultWallpaperId == null && defaultWallpaperId in restoredIds) {
+                dao.setCollectionDefaultWallpaper(collectionId, defaultWallpaperId)
+            }
+        }
     }
 
     /**

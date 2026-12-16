@@ -346,6 +346,16 @@
     <string name="image_screen_delete_multiple_title">¿ELIMINAR FONDOS?</string>
     <string name="image_screen_delete_single_message">Esta acción no se puede deshacer.\nEl fondo de pantalla será eliminado.</string>
     <string name="image_screen_delete_multiple_message">Esta acción no se puede deshacer.\nLos fondos de pantalla serán eliminados.</string>
+    <plurals name="image_screen_delete_mixed_message">
+        <item quantity="one">%1$d de los %2$d seleccionados no se podrá restaurar una vez eliminado.</item>
+        <item quantity="many">%1$d de los %2$d seleccionados no se podrán restaurar una vez eliminados.</item>
+        <item quantity="other">%1$d de los %2$d seleccionados no se podrán restaurar una vez eliminados.</item>
+    </plurals>
+    <plurals name="image_screen_removed_snackbar">
+        <item quantity="one">%1$d ELIMINADA</item>
+        <item quantity="many">%1$d ELIMINADAS</item>
+        <item quantity="other">%1$d ELIMINADAS</item>
+    </plurals>
 
     <!-- Filtros de la galería -->
     <string name="cd_filter">Filtrar</string>
@@ -427,6 +437,7 @@
     <!-- Delete confirmation overlay -->
     <string name="action_delete">ELIMINAR</string>
     <string name="action_cancel">CANCELAR</string>
+    <string name="action_undo">DESHACER</string>
 
     <!-- Generic processing overlay -->
     <string name="label_processing">PROCESANDO…</string>

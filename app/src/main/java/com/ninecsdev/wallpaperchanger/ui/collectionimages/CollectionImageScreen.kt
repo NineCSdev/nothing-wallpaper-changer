@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
@@ -164,7 +165,10 @@ fun CollectionImageScreen(
                         isSelectedDefault = uiState.isSelectionTheDefault,
                         onFavoriteClick = actions::toggleFavoriteSelected,
                         onEditClick = { uiState.selectedWallpaper?.let { onEditWallpaper(it, null) } },
-                        onDeleteClick = { showDeleteConfirmation = true },
+                        onDeleteClick = {
+                            if (uiState.unrecoverableSelectedCount == 0) actions.deleteSelectedWallpapers()
+                            else showDeleteConfirmation = true
+                        },
                         onCopyClick = { actions.requestTransfer(TransferMode.COPY) },
                         onMoveClick = { actions.requestTransfer(TransferMode.MOVE) },
                         onSetDefaultClick = actions::toggleCollectionDefaultSelected
@@ -202,8 +206,11 @@ fun CollectionImageScreen(
     if (showDeleteConfirmation) {
         DeleteSelectionDialog(
             selectedCount = uiState.selectedIds.size,
+            unrecoverableCount = uiState.unrecoverableSelectedCount,
             onConfirm = {
                 showDeleteConfirmation = false
+                // This delete offers no undo, so an earlier one's must not stay up and look like it does
+                snackbarHostState.currentSnackbarData?.dismiss()
                 if (uiState.selectedIds.isNotEmpty()) actions.deleteSelectedWallpapers()
             },
             onCancel = { showDeleteConfirmation = false }
@@ -229,14 +236,20 @@ fun CollectionImageScreen(
 @Composable
 private fun DeleteSelectionDialog(
     selectedCount: Int,
+    unrecoverableCount: Int,
     onConfirm: () -> Unit,
     onCancel: () -> Unit
 ) {
     ConfirmationOverlay(
         title = if (selectedCount == 1) stringResource(R.string.image_screen_delete_single_title)
                 else stringResource(R.string.image_screen_delete_multiple_title),
-        message = if (selectedCount == 1) stringResource(R.string.image_screen_delete_single_message)
-                else stringResource(R.string.image_screen_delete_multiple_message),
+        message = when {
+            unrecoverableCount < selectedCount -> pluralStringResource(
+                R.plurals.image_screen_delete_mixed_message, unrecoverableCount, unrecoverableCount, selectedCount
+            )
+            selectedCount == 1 -> stringResource(R.string.image_screen_delete_single_message)
+            else -> stringResource(R.string.image_screen_delete_multiple_message)
+        },
         onConfirm = onConfirm,
         onCancel = onCancel
     )

@@ -92,6 +92,12 @@ data class CollectionImageUiState(
         get() = isSelectionMode && selectedIds.isNotEmpty() &&
             wallpapers.filter { it.id in selectedIds }.all { it.fileId in favoriteFileIds }
 
+    /** Selected images "Restore removed images" could not bring back, so deleting them is final. */
+    val unrecoverableSelectedCount: Int
+        get() = wallpapers.count {
+            it.id in selectedIds && !(collectionType == CollectionType.FOLDER && it.isFolderSourced)
+        }
+
     /** When true the default action clears the default instead of setting it. */
     val isSelectionTheDefault: Boolean
         get() = defaultWallpaperId != null && selectedWallpaper?.id == defaultWallpaperId

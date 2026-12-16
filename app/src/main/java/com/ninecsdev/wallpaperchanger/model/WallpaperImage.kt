@@ -20,4 +20,7 @@ data class WallpaperImage(
     val isManuallyAdded: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
     val isDefault: Boolean = false
-)
+) {
+    val isFolderSourced: Boolean
+        get() = !isManuallyAdded && sourceType == SourceType.FOLDER_DOC
+}

@@ -345,6 +345,14 @@
     <string name="image_screen_delete_multiple_title">DELETE WALLPAPERS?</string>
     <string name="image_screen_delete_single_message">This action cannot be undone.\nThe selected wallpaper will be removed.</string>
     <string name="image_screen_delete_multiple_message">This action cannot be undone.\nThe selected wallpapers will be removed.</string>
+    <plurals name="image_screen_delete_mixed_message">
+        <item quantity="one">%1$d of the %2$d selected can\'t be restored once deleted.</item>
+        <item quantity="other">%1$d of the %2$d selected can\'t be restored once deleted.</item>
+    </plurals>
+    <plurals name="image_screen_removed_snackbar">
+        <item quantity="one">%1$d REMOVED</item>
+        <item quantity="other">%1$d REMOVED</item>
+    </plurals>
 
     <!-- Gallery filters -->
     <string name="cd_filter">Filter</string>
@@ -426,6 +434,7 @@
     <!-- Delete confirmation overlay -->
     <string name="action_delete">DELETE</string>
     <string name="action_cancel">CANCEL</string>
+    <string name="action_undo">UNDO</string>
 
     <!-- Generic processing overlay -->
     <string name="label_processing">PROCESSING…</string>
