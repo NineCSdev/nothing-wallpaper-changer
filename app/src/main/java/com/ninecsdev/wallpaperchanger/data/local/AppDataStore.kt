@@ -52,6 +52,8 @@ private val KEY_COLLECTION_TILE_RETURN_HOME = longPreferencesKey("collection_til
 private val KEY_COLLECTION_TILE_SWITCHED_LOCK = longPreferencesKey("collection_tile_switched_lock")
 private val KEY_COLLECTION_TILE_SWITCHED_HOME = longPreferencesKey("collection_tile_switched_home")
 
+val COMPRESSION_QUALITY_RANGE = 75..100
+
 /** The user's settings: what they chose, as distinct from the [WallpaperRecordStore]'s record of what happened. */
 @Singleton
 class AppDataStore @Inject constructor(
@@ -105,10 +107,10 @@ class AppDataStore @Inject constructor(
         settingFlow(KEY_SCREEN_OFF_DELAY, DeviceDefaults.forThisDevice())
 
     fun compressionQualityHighFlow(): Flow<Int> =
-        settingFlow(KEY_COMPRESSION_QUALITY_HIGH, 95)
+        mappedSettingFlow(KEY_COMPRESSION_QUALITY_HIGH, 95) { it.coerceIn(COMPRESSION_QUALITY_RANGE) }
 
     fun compressionQualityLowFlow(): Flow<Int> =
-        settingFlow(KEY_COMPRESSION_QUALITY_LOW, 80)
+        mappedSettingFlow(KEY_COMPRESSION_QUALITY_LOW, 80) { it.coerceIn(COMPRESSION_QUALITY_RANGE) }
 
     fun batterySaverPolicyFlow(): Flow<BatterySaverPolicy> =
         mappedSettingFlow(KEY_BATTERY_SAVER_POLICY, BatterySaverPolicy.PAUSE) {

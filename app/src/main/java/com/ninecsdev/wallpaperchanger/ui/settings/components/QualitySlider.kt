@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.ninecsdev.wallpaperchanger.data.local.COMPRESSION_QUALITY_RANGE
 import com.ninecsdev.wallpaperchanger.ui.designsystem.NothingSlider
 import com.ninecsdev.wallpaperchanger.ui.designsystem.SettingsRowHeader
 import com.ninecsdev.wallpaperchanger.ui.theme.NothingBlack
@@ -57,16 +58,16 @@ internal fun QualitySlider(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            RangeLabel(text = "75")
+            RangeLabel(text = "${COMPRESSION_QUALITY_RANGE.first}")
 
             NothingSlider(
                 value = value.toFloat(),
                 onValueChange = { onValueChange(it.toInt()) },
-                valueRange = 75f..100f,
+                valueRange = COMPRESSION_QUALITY_RANGE.first.toFloat()..COMPRESSION_QUALITY_RANGE.last.toFloat(),
                 modifier = Modifier.weight(1f)
             )
 
-            RangeLabel(text = "100")
+            RangeLabel(text = "${COMPRESSION_QUALITY_RANGE.last}")
         }
     }
 }
