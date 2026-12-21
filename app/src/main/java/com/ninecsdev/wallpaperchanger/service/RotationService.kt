@@ -61,6 +61,7 @@ class RotationService : Service() {
     private var atmosphereDisplayedReceiver: BroadcastReceiver? = null
     private var notificationJob: Job? = null
     private var switchJob: Job? = null
+    private var stopJob: Job? = null
     private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     companion object {
@@ -130,10 +131,10 @@ class RotationService : Service() {
             )
 
             when (startup) {
-                // Still tearing down.
                 is LifecycleVerdict.Rejected -> {
                     Log.w(tag, "Start refused: ${startup.reason}")
-                    stopSelf()
+                    // A stop under way ends the service itself, once its revert is done
+                    if (stopJob == null) stopSelf()
                     return@launch
                 }
                 is LifecycleVerdict.Abort -> {
@@ -190,7 +191,7 @@ class RotationService : Service() {
         stopRotationTriggers()
         switchJob?.cancel()
 
-        serviceScope.launch {
+        stopJob = serviceScope.launch {
             revertToDefaultIfRequested()
             stopSelf()
         }
@@ -205,7 +206,6 @@ class RotationService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        lifecycleTracker.markDead()
         Log.i(tag, "Service Destroyed. Cleaning up.")
 
         stopRotationTriggers()
@@ -216,6 +216,7 @@ class RotationService : Service() {
         magazine.clearMagazine()
         stopForeground(STOP_FOREGROUND_REMOVE)
 
+        lifecycleTracker.markDead()
         serviceLifecycle.onIntent(ServiceIntent.TeardownFinished)
     }
 

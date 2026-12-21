@@ -72,11 +72,8 @@ class ArchitectureRulesTest {
     fun `logic does not import the service or the UI`() = assertNone(
         importViolations(
             "logic/",
-            // The two edges that existed when this rule was written. Shrink this set, never grow it.
-            allowed = setOf(
-                "logic/atmosphere/WallpaperModeResolver.kt imports $pkg.service.atmosphere.AtmosphereWallpaperService",
-                "logic/lifecycle/ServiceLifecycle.kt imports $pkg.service.RotationService",
-            )
+            // The one edge left from when this rule was written. Never grow this set.
+            allowed = setOf("logic/atmosphere/WallpaperModeResolver.kt imports $pkg.service.atmosphere.AtmosphereWallpaperService")
         ) { it.startsWith("$pkg.service.") || it.startsWith("$pkg.ui.") },
         "logic/ is called by service/ and ui/, never the reverse. What both sides of the engine need goes in logic/atmosphere/protocol/; starting or stopping the service goes through ServiceLifecycle."
     )

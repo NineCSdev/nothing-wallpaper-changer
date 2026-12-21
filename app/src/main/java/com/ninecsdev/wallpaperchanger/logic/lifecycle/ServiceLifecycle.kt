@@ -14,7 +14,6 @@ import com.ninecsdev.wallpaperchanger.model.LifecycleVerdict
 import com.ninecsdev.wallpaperchanger.model.ServiceIntent
 import com.ninecsdev.wallpaperchanger.model.ServiceState
 import com.ninecsdev.wallpaperchanger.model.enums.BatterySaverPolicy
-import com.ninecsdev.wallpaperchanger.service.RotationService
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +21,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -62,6 +63,10 @@ class ServiceLifecycle @Inject constructor(
         const val START_TIMEOUT_MS = 5_000L
         const val RESOLVE_TIMEOUT_MS = 3_000L
         const val REJECT_STILL_STOPPING = "service is still stopping"
+        const val REJECT_INSTALL_REPLACING = "the install is being replaced"
+
+        /** Covers a rotation in flight plus the revert that waits for it, but not a wedged one: the user is watching. */
+        const val STOP_TIMEOUT_MS = 15_000L
 
         /** The system-wide DND level. Zero is off; other values are partial filters we count as DND. */
         const val ZEN_MODE_SETTING = "zen_mode"
@@ -76,6 +81,10 @@ class ServiceLifecycle @Inject constructor(
     val lifecycleIntent: StateFlow<ServiceState> = _lifecycleIntent.asStateFlow()
 
     private var startTimeoutJob: Job? = null
+
+    private val stopRequests = MutableSharedFlow<LifecycleVerdict>(extraBufferCapacity = 1)
+
+    @Volatile private var isInstallReplacing = false
 
     private fun powerSaveModeFlow(): Flow<Boolean> = callbackFlow {
         val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -132,13 +141,15 @@ class ServiceLifecycle @Inject constructor(
         )
     }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** Transitions only (the first value is dropped), collected for as long as the service lives. */
-    val lifecycleActions: Flow<LifecycleVerdict> =
+    /** Transitions only (the first value is dropped), plus the stops [withServiceDown] asks for. Collected for as long as the service lives. */
+    val lifecycleActions: Flow<LifecycleVerdict> = merge(
         rules.filterNotNull()
             .map { it.effective }
             .distinctUntilChanged()
             .drop(1)
-            .onEach(::recordAction)
+            .onEach(::recordAction),
+        stopRequests
+    )
 
     private val powerSaveBlockingFlow: Flow<Boolean> =
         rules.filterNotNull()
@@ -179,18 +190,25 @@ class ServiceLifecycle @Inject constructor(
         return verdict
     }
 
-    /** Unlike [ServiceIntent.ActiveCollectionDeleted] this actually stops the service (needed for the backup import). No-op if it is dead. */
-    // TODO: Breaks this class contract but I need to think more about it
-    fun requestStop() {
-        if (!lifecycleTracker.isAlive.value) return
+    /**
+     * Runs [replace] with the service stopped, its revert to the default included, and refused a start until it
+     * returns: a live service would render rows whose files are not in place yet and mark them unavailable.
+     * Ends the user's standing intent to rotate. Throws without running [replace] if the service does not stop in time.
+     */
+    // TODO tests: see vault note tests/Service Lifecycle Intent Tests.md (install replacement)
+    suspend fun withServiceDown(replace: suspend () -> Unit) {
+        isInstallReplacing = true
         try {
-            appContext.startService(
-                Intent(appContext, RotationService::class.java).apply {
-                    action = RotationService.ACTION_STOP_SERVICE
-                }
-            )
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not command the service to stop", e)
+            appDataStore.setServiceDesired(false)
+            if (lifecycleTracker.isAlive.value) {
+                Log.i(TAG, "Stopping the service to replace the install.")
+                stopRequests.emit(LifecycleVerdict.Abort)
+                withTimeoutOrNull(STOP_TIMEOUT_MS.milliseconds) { lifecycleTracker.isAlive.first { !it } }
+                    ?: error("the service did not stop within ${STOP_TIMEOUT_MS}ms")
+            }
+            replace()
+        } finally {
+            isInstallReplacing = false
         }
     }
 
@@ -213,6 +231,7 @@ class ServiceLifecycle @Inject constructor(
 
     /** Shows `Loading` immediately so the tap registers, and arms the timeout that clears it if the service never arrives. */
     private fun onStartRequested(): LifecycleVerdict {
+        if (isInstallReplacing) return LifecycleVerdict.Rejected(REJECT_INSTALL_REPLACING)
         if (_lifecycleIntent.value is ServiceState.Stopping) return LifecycleVerdict.Rejected(REJECT_STILL_STOPPING)
         if (lifecycleTracker.isAlive.value) return LifecycleVerdict.NoChange
 
@@ -226,6 +245,7 @@ class ServiceLifecycle @Inject constructor(
         hasActiveCollection: Boolean,
         policy: BatterySaverPolicy
     ): LifecycleVerdict {
+        if (isInstallReplacing) return LifecycleVerdict.Rejected(REJECT_INSTALL_REPLACING)
         if (_lifecycleIntent.value is ServiceState.Stopping) return LifecycleVerdict.Rejected(REJECT_STILL_STOPPING)
         if (!hasActiveCollection) return LifecycleVerdict.Abort
 
@@ -239,6 +259,7 @@ class ServiceLifecycle @Inject constructor(
 
     /** Re-reads the rule rather than trusting the startup verdict. */
     private fun onEngineReady(): LifecycleVerdict {
+        if (_lifecycleIntent.value is ServiceState.Stopping) return LifecycleVerdict.Rejected(REJECT_STILL_STOPPING)
         // Falls back to RunActive only if the rule has still not resolved
         val action = rules.value?.effective ?: LifecycleVerdict.RunActive
         recordAction(action)

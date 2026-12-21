@@ -27,7 +27,6 @@ import com.ninecsdev.wallpaperchanger.model.CollectionRotationSetting
 import com.ninecsdev.wallpaperchanger.model.EditParams
 import com.ninecsdev.wallpaperchanger.model.FolderExclusion
 import com.ninecsdev.wallpaperchanger.model.RotationPolicy
-import com.ninecsdev.wallpaperchanger.model.ServiceIntent
 import com.ninecsdev.wallpaperchanger.model.Wallpaper
 import com.ninecsdev.wallpaperchanger.model.WallpaperCollection
 import com.ninecsdev.wallpaperchanger.model.WallpaperFile
@@ -79,7 +78,7 @@ sealed interface FolderDecision {
     data object Skipped : FolderDecision
 }
 
-/** All but [Interrupted] are refusals taken before anything of the user's was touched. */
+/** All but [Interrupted] leave the collections untouched, though [Unexpected] may have stopped rotation. */
 sealed interface BackupImportFailure {
     data object NotAnArchive : BackupImportFailure
     data class NewerFormat(val formatVersion: Int) : BackupImportFailure
@@ -435,26 +434,26 @@ class BackupImporter @Inject constructor(
                 return@withContext Result.failure(it)
             }
 
-            // Recorded before the first destructive step, to tell a restore interrupted by process death from a finished one
-            begun = true
-            importRecord.setCommitting(true)
+            serviceLifecycle.withServiceDown {
+                // Recorded before the first destructive step, to tell a restore interrupted by process death from a finished one
+                begun = true
+                importRecord.setCommitting(true)
 
-            serviceLifecycle.requestStop()
-            serviceLifecycle.onIntent(ServiceIntent.ActiveCollectionDeleted)
-            // The record describes an install that no longer exists
-            wallpaperRecordStore.clear()
+                // The record describes an install that no longer exists
+                wallpaperRecordStore.clear()
 
-            repository.replaceInstall(snapshotOf(resolved, staged))
+                repository.replaceInstall(snapshotOf(resolved, staged))
 
-            // Past the point of no return: everything below is repairable, so log instead of throwing
-            runCatching { applySettings(resolved.manifest.settings) }
-                .onFailure { Log.e(TAG, "Restored the rows but could not write the archive's settings", it) }
-            runCatching { appDataStore.clearCollectionTile() }
-                .onFailure { Log.e(TAG, "Restored the install but could not clear the collection tile", it) }
-            runCatching { moveIntoPlace(staging) }
-                .onFailure { Log.e(TAG, "Restored the rows but could not move the staged images into place", it) }
-            runCatching { repository.reconcileStorage() }
-                .onFailure { Log.e(TAG, "Restored the install but could not reconcile storage", it) }
+                // Past the point of no return: everything below is repairable, so log instead of throwing
+                runCatching { applySettings(resolved.manifest.settings) }
+                    .onFailure { Log.e(TAG, "Restored the rows but could not write the archive's settings", it) }
+                runCatching { appDataStore.clearCollectionTile() }
+                    .onFailure { Log.e(TAG, "Restored the install but could not clear the collection tile", it) }
+                runCatching { moveIntoPlace(staging) }
+                    .onFailure { Log.e(TAG, "Restored the rows but could not move the staged images into place", it) }
+                runCatching { repository.reconcileStorage() }
+                    .onFailure { Log.e(TAG, "Restored the install but could not reconcile storage", it) }
+            }
 
             importRecord.setCommitting(false)
             Result.success(summaryOf(resolved, staged))
@@ -462,7 +461,7 @@ class BackupImporter @Inject constructor(
             Log.e(TAG, "Backup import failed", e)
             runCatching { staging.deleteRecursively() }.onFailure { Log.e(TAG, "Could not sweep the staging folder after a failed import", it) }
             runCatching { importRecord.setCommitting(false) }.onFailure { Log.e(TAG, "Could not clear the committing flag after a failed import", it) }
-            // Before the commit began the install is provably untouched; after it, rotation has been stopped
+            // Before the commit began the collections are provably untouched, though rotation may have been stopped
             val failure = if (begun) BackupImportFailure.Interrupted else BackupImportFailure.Unexpected(e.message ?: e::class.java.simpleName)
             Result.failure(ImportRefused(failure))
         }

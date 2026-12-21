@@ -662,7 +662,7 @@
         The restore had already started replacing your collections when it stopped, so what is on the
         app now may be part old and part new. Run the restore again with the same backup to fix it.
     </string>
-    <string name="backup_import_failed_unexpected">The restore could not be completed. Nothing was changed.</string>
+    <string name="backup_import_failed_unexpected">The restore could not be completed.</string>
     <string name="backup_import_nothing_changed">Your collections were not touched.</string>
     <string name="collections_empty_restore">RESTORE FROM BACKUP</string>
 

@@ -652,7 +652,7 @@
         La restauración ya había empezado a reemplazar tus colecciones cuando se detuvo, así que lo que hay ahora en la app
         puede ser en parte antiguo y en parte nuevo. Vuelve a restaurar con para misma para arreglarlo.
     </string>
-    <string name="backup_import_failed_unexpected">No se pudo completar la restauración. No se cambió nada.</string>
+    <string name="backup_import_failed_unexpected">No se pudo completar la restauración.</string>
     <string name="backup_import_nothing_changed">Tus colecciones no se tocaron.</string>
     <string name="collections_empty_restore">RESTAURAR DESDE COPIA</string>
 
