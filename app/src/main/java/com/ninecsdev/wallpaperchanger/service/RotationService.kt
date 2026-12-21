@@ -97,7 +97,9 @@ class RotationService : Service() {
                 stopRotationTriggers()
             }
             is LifecycleVerdict.Abort -> handleStopCommand()
-            else -> Unit
+            // A stop under way ends the service itself
+            is LifecycleVerdict.Rejected -> Log.i(tag, "Rotation triggers not armed: ${action.reason}")
+            LifecycleVerdict.Accepted, LifecycleVerdict.NoChange -> Unit
         }
     }
 
@@ -142,7 +144,8 @@ class RotationService : Service() {
                     handleStopCommand()
                     return@launch
                 }
-                else -> Unit
+                LifecycleVerdict.RunActive, LifecycleVerdict.RunPaused, LifecycleVerdict.RunPausedQuiet,
+                LifecycleVerdict.Accepted, LifecycleVerdict.NoChange -> Unit
             }
 
             // Blocks until the first buffer is prepared, so Running is only reported once a wallpaper is ready to apply.

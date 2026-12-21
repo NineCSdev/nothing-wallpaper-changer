@@ -18,13 +18,13 @@ data class RotationPolicy(
     val kind: RotationPolicyKind,
     val intervalMinutes: Int = DEFAULT_INTERVAL_MINUTES
 ) {
-    /** `lastChangeAt <= 0` is the "never changed / re-anchored" sentinel and always passes. */
+    /** A null [lastChangeAt] (not shown since it was assigned) always passes. */
     fun shouldRotateAt(
-        lastChangeAt: Long,
+        lastChangeAt: Long?,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Boolean {
-        if (lastChangeAt <= 0L) return true
+        if (lastChangeAt == null) return true
 
         return when (kind) {
             RotationPolicyKind.PER_LOCK -> true
@@ -39,14 +39,14 @@ data class RotationPolicy(
 
     /** When this policy next becomes due, or null when it has no time dimension. */
     fun nextDueAt(
-        lastChangeAt: Long,
+        lastChangeAt: Long?,
         nowMillis: Long = System.currentTimeMillis(),
         zoneId: ZoneId = ZoneId.systemDefault()
     ): Long? = when (kind) {
         RotationPolicyKind.PER_LOCK -> null
-        RotationPolicyKind.INTERVAL -> if (lastChangeAt <= 0L) nowMillis else lastChangeAt + clampedIntervalMillis()
+        RotationPolicyKind.INTERVAL -> if (lastChangeAt == null) nowMillis else lastChangeAt + clampedIntervalMillis()
         RotationPolicyKind.PER_DAY ->
-            if (lastChangeAt <= 0L) {
+            if (lastChangeAt == null) {
                 nowMillis
             } else {
                 Instant.ofEpochMilli(lastChangeAt)

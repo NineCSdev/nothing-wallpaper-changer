@@ -177,14 +177,14 @@ class RotationCoordinator @Inject constructor(
         if (slot !in rotationSlotResolver.current()) return RotationOutcome.NOT_DONE
         val collection = repository.getCollectionById(slot.collectionId) ?: return RotationOutcome.NOT_DONE
 
-        // Assigning zeroed it, so a stamp means a rotation has already shown this collection since
-        if (collection.lastWallpaperChangeAt != 0L) {
+        // Assigning cleared it, so a stamp means a rotation has already shown this collection since
+        if (collection.lastWallpaperChangeAt != null) {
             Log.d(TAG, "$SWITCH_TAG: collection ${collection.id} was already shown since it was assigned.")
             return RotationOutcome.NOT_DONE
         }
 
         val atmosphere = wallpaperModeResolver.effectiveMode() == WallpaperMode.ATMOSPHERE
-        // Lock-only shows nothing until the next lock, which the zeroed anchor already makes due
+        // Lock-only shows nothing until the next lock, which the cleared anchor already makes due
         if (!atmosphere && slot.address == WallpaperDestination.LOCK) return RotationOutcome.NOT_DONE
 
         if (!showNow(SWITCH_TAG, slot, atmosphere)) return RotationOutcome.NOT_DONE

@@ -43,7 +43,7 @@ data class WallpaperCollection(
     @ColumnInfo(name = "rootUri") val rootUriString: String? = null,
     val defaultCropRule: CropRule = DEFAULT_CROP_RULE,
     val rotationPolicy: CollectionRotationSetting = CollectionRotationSetting.FollowGlobal,
-    val lastWallpaperChangeAt: Long = 0L,
+    val lastWallpaperChangeAt: Long? = null,
     val createdAt: Long,
     val lastUsedAt: Long,
     val isPinned: Boolean = false,

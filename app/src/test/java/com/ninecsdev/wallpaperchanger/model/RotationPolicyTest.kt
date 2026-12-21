@@ -33,16 +33,14 @@ class RotationPolicyTest {
 
     @Test
     fun `a re-anchored collection is due under every kind`() {
-        // Checked above the `when`, so a kind added later cannot forget it. Zeroing this stamp is
+        // Checked above the `when`, so a kind added later cannot forget it. Clearing this stamp is
         // how a collection switch re-anchors the gate.
         val kinds = listOf(RotationPolicy.PerLock, RotationPolicy.PerDay, RotationPolicy.interval(90))
         for (policy in kinds) {
-            for (sentinel in listOf(0L, -1L)) {
-                assertTrue(
-                    "$policy should be due at the $sentinel sentinel",
-                    policy.shouldRotateAt(sentinel, nowMillis = 1_000_000L, zoneId = fixedZone)
-                )
-            }
+            assertTrue(
+                "$policy should be due with no stamp",
+                policy.shouldRotateAt(null, nowMillis = 1_000_000L, zoneId = fixedZone)
+            )
         }
     }
 
@@ -102,8 +100,8 @@ class RotationPolicyTest {
     @Test
     fun `a re-anchored collection is due immediately`() {
         val now = at(fixedZone, 2026, 5, 1, 12, 0)
-        assertEquals(now, RotationPolicy.interval(90).nextDueAt(0L, now, fixedZone))
-        assertEquals(now, RotationPolicy.PerDay.nextDueAt(0L, now, fixedZone))
+        assertEquals(now, RotationPolicy.interval(90).nextDueAt(null, now, fixedZone))
+        assertEquals(now, RotationPolicy.PerDay.nextDueAt(null, now, fixedZone))
     }
 
     @Test

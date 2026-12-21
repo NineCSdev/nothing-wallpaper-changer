@@ -281,7 +281,7 @@ class ServiceLifecycle @Inject constructor(
                 updateLifecycleIntent(ServiceState.Running)
             }
             // Abort: the caller tears down, which arrives back here as TeardownBegan
-            else -> Unit
+            LifecycleVerdict.Abort, LifecycleVerdict.Accepted, LifecycleVerdict.NoChange, is LifecycleVerdict.Rejected -> Unit
         }
     }
 

@@ -203,14 +203,49 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         /**
-         * v6 → v7: the single active flag becomes one assignment per screen, both starting on the active collection,
-         * and memberships (and the exclusions that restore them) gain the clock shade opt-out.
+         * v6 → v7: the single active flag becomes one assignment per screen, both starting on the active collection;
+         * `lastWallpaperChangeAt` becomes nullable, its old 0 sentinel turning into null; and memberships (and the
+         * exclusions that restore them) gain the clock shade opt-out.
          */
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE collections RENAME COLUMN isActive TO isLockCollection")
-                db.execSQL("ALTER TABLE collections ADD COLUMN isHomeCollection INTEGER NOT NULL DEFAULT 0")
-                db.execSQL("UPDATE collections SET isHomeCollection = isLockCollection")
+                // SQLite cannot change a column's nullability, so `collections` is rebuilt. Foreign keys are off
+                // during migrations, so dropping it does not cascade the rows that reference it.
+                db.execSQL("""
+                    CREATE TABLE collections_new (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        type TEXT NOT NULL,
+                        isLockCollection INTEGER NOT NULL,
+                        isHomeCollection INTEGER NOT NULL,
+                        rootUri TEXT,
+                        defaultCropRule TEXT NOT NULL,
+                        rotationPolicy TEXT NOT NULL,
+                        lastWallpaperChangeAt INTEGER,
+                        createdAt INTEGER NOT NULL,
+                        lastUsedAt INTEGER NOT NULL,
+                        isPinned INTEGER NOT NULL,
+                        appRole TEXT,
+                        defaultWallpaperId INTEGER,
+                        FOREIGN KEY(defaultWallpaperId) REFERENCES wallpapers(id) ON DELETE SET NULL
+                    )
+                """.trimIndent())
+
+                db.execSQL("""
+                    INSERT INTO collections_new (
+                        id, name, type, isLockCollection, isHomeCollection, rootUri, defaultCropRule, rotationPolicy,
+                        lastWallpaperChangeAt, createdAt, lastUsedAt, isPinned, appRole, defaultWallpaperId
+                    )
+                    SELECT id, name, type, isActive, isActive, rootUri, defaultCropRule, rotationPolicy,
+                           CASE WHEN lastWallpaperChangeAt > 0 THEN lastWallpaperChangeAt END,
+                           createdAt, lastUsedAt, isPinned, appRole, defaultWallpaperId
+                    FROM collections
+                """.trimIndent())
+
+                db.execSQL("DROP TABLE collections")
+                db.execSQL("ALTER TABLE collections_new RENAME TO collections")
+                db.execSQL("CREATE INDEX index_collections_defaultWallpaperId ON collections(defaultWallpaperId)")
+
                 db.execSQL("ALTER TABLE wallpapers ADD COLUMN clockShadeOff INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE folder_exclusions ADD COLUMN clockShadeOff INTEGER NOT NULL DEFAULT 0")
             }

@@ -87,7 +87,7 @@ abstract class WallpaperDao {
         newPolicy: CollectionRotationSetting
     )
 
-    /** Zeroing the change time lets the newly assigned collection pass the rotation gate on the next trigger. */
+    /** Clearing the change time lets the newly assigned collection pass the rotation gate on the next trigger. */
     // TODO tests: see vault note tests/Collection Switch Rotation Gate Tests.md
     @Transaction
     open suspend fun assignCollection(collectionId: Long, lock: Boolean, home: Boolean) {
@@ -100,14 +100,14 @@ abstract class WallpaperDao {
             markHomeCollection(collectionId)
         }
         updateLastUsed(collectionId)
-        updateLastWallpaperChangeAt(collectionId, 0L)
+        updateLastWallpaperChangeAt(collectionId, null)
     }
 
     @Query("UPDATE collections SET isPinned = :pinned WHERE id = :collectionId")
     abstract suspend fun setCollectionPinned(collectionId: Long, pinned: Boolean)
 
     @Query("UPDATE collections SET lastWallpaperChangeAt = :timestamp WHERE id = :collectionId")
-    abstract suspend fun updateLastWallpaperChangeAt(collectionId: Long, timestamp: Long = System.currentTimeMillis())
+    abstract suspend fun updateLastWallpaperChangeAt(collectionId: Long, timestamp: Long? = System.currentTimeMillis())
 
     @Delete
     abstract suspend fun deleteCollection(collection: WallpaperCollection)
